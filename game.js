@@ -41,6 +41,34 @@ npcs.forEach(n=>sprite(n.x,n.y,n.color,n.label,Math.hypot(player.x-n.x,player.y-
 sprite(player.x,player.y,colors[chosen],name);
 ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28)}
 function frame(t){if(!$('#game').classList.contains('hidden')){let dt=Math.min((t-last)/16.67||1,2);last=t;if(!open){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0),len=Math.hypot(dx,dy)||1,spd=2.6*dt;let nx=player.x+dx/len*spd,ny=player.y+dy/len*spd;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny}draw();requestAnimationFrame(frame)}}
+
+function bondStart(npc){
+ if(!complete){modal('<h2>🔒 The Broken Bond</h2><p>Selesaikan tugas Pak Lurah terlebih dahulu sebelum membantu Mira dan Bima.</p><button id="bondOk">Mengerti</button>');$('#bondOk').onclick=close;return}
+ if(bondDone){modal('<h2>✦ Persahabatan Pulih</h2><p>Terima kasih! Mira dan Bima kini kembali bekerja sama.</p><button id="bondOk">Tutup</button>');$('#bondOk').onclick=close;return}
+ if(needsGuidance){modal('<h2>Side Quest: Pelajaran Empati</h2><p>Temui Guardian di utara desa untuk mendapatkan petunjuk.</p><button id="bondOk">Mengerti</button>');$('#bondOk').onclick=close;return}
+ if(!bondTalked.has(npc.label)){
+  const story=npc.label==='Mira'?'Aku sudah berjanji membantu menyiapkan festival desa, tetapi Bima tidak datang saat kami membutuhkannya. Aku merasa diabaikan.':'Aku ingin membantu Mira, tetapi harus menolong nenekku yang sakit. Aku belum sempat memberi kabar dan Mira terlanjur marah.';
+  modal('<h2>'+escapeHtml(npc.label)+'</h2><p>'+story+'</p><button id="bondListen">Dengarkan dan pahami</button>');
+  $('#bondListen').onclick=()=>{bondTalked.add(npc.label);ui();close();if(bondTalked.size===2)bondDecision()};return;
+ }
+ if(bondTalked.size<2){modal('<h2>'+escapeHtml(npc.label)+'</h2><p>Dengarkan cerita kami berdua sebelum memberikan saran, ya.</p><button id="bondOk">Baik</button>');$('#bondOk').onclick=close;return}
+ bondDecision()
+}
+function bondDecision(){
+ modal('<h2>✦ Quest 03: The Broken Bond</h2><p class="muted">Studi Kasus · Komunikasi Empatik</p><p>Mira merasa ditinggalkan, sedangkan Bima memiliki alasan yang belum didengarkan. Apa tindakan yang paling tepat?</p><button class="choice" data-bond="0">Meminta Mira berhenti marah karena Bima pasti benar.</button><button class="choice" data-bond="1">Mengajak keduanya saling mendengarkan, menjelaskan perasaan, dan menyepakati cara memberi kabar.</button><button class="choice" data-bond="2">Memutuskan siapa yang salah lalu meminta warga menjauhinya.</button>');
+ document.querySelectorAll('[data-bond]').forEach(b=>b.onclick=()=>bondAnswer(Number(b.dataset.bond)))
+}
+function bondAnswer(choice){
+ const right=choice===1;answers.push({question:'Menyelesaikan konflik Mira dan Bima',selected:choice,correct:right});
+ if(right){bondDone=true;lp+=120;ui();modal('<h2>✨ Friendship Restored!</h2><p>Mira dan Bima memahami sudut pandang masing-masing dan sepakat memberi kabar ketika berhalangan.</p><p><b>+120 Light Points</b> · Light Fragment of Friendship diperoleh.</p><button id="bondDoneButton">Kembali ke desa</button>');$('#bondDoneButton').onclick=close}
+ else{bondWrong++;failed++;needsGuidance=true;ui();modal('<h2>Side Quest Unlocked!</h2><p>Menghakimi atau membela satu pihak belum menyelesaikan konflik. Temui Guardian untuk mendapatkan petunjuk empati, lalu coba lagi.</p><p class="muted">Jawaban salah tercatat untuk refleksi, tetapi tidak mengurangi nyawa dalam studi kasus ini.</p><button id="bondRetry">Cari Guardian</button>');$('#bondRetry').onclick=close}
+}
+function bondGuardian(){
+ if(!needsGuidance)return false;
+ modal('<h2>✦ Guardian · Pelajaran Empati</h2><p>Dalam konflik, dengarkan kedua pihak tanpa menghakimi. Beri ruang untuk mengungkapkan perasaan dan kebutuhan, lalu cari kesepakatan yang adil.</p><button id="bondGuided">Aku mengerti</button>');
+ $('#bondGuided').onclick=()=>{needsGuidance=false;ui();close()};return true
+}
+
 function interact(){if(open)return;if(scene==='village'&&nearby(142,239,54)){moveScene('interior');ui();return}if(scene==='interior'&&nearby(385,462,54)){moveScene('village');ui();return}if(scene==='interior'&&nearby(157,301,80)){modal('<h2>📜 Arsip Desa</h2><p>Catatan lama menyebutkan bahwa cahaya pohon kehidupan pernah menyentuh dunia di luar desa. Ada gambar sebuah bangunan yang tampak seperti... sekolah?</p><button id="ok">Simpan petunjuk</button>');$('#ok').onclick=()=>{if(!visitedStudy){visitedStudy=true;lp+=10;ui()}close()};return}if(scene==='village'){const friend=bondNpcs.find(n=>nearby(n.x,n.y,68));if(friend){bondStart(friend);return}}let npc=scene==='interior'?(nearby(mayor.x,mayor.y,79)?mayor:null):npcs.find(n=>nearby(n.x,n.y,75));if(!npc){modal('<h2>Exploration</h2><p>Dekati pintu, karakter NPC, atau Arsip Desa, lalu tekan <b>INTERACT</b>.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(npc.label==='Guardian'&&bondGuardian())return;if(npc.label==='Guardian'){modal('<h2>✦ The Guardian</h2><p>Pohon cahaya sedang meredup. Hanya petualang yang mau memahami diri dan membantu orang lain yang dapat memulihkannya.</p><p>Carilah Pak Lurah di sebelah barat desa. Ia menyimpan tanda pertama untuk perjalananmu.</p><button id="accept">Accept Quest</button>');$('#accept').onclick=()=>{if(stage===0)stage=1;ui();close()};return}if(stage===0){modal('<h2>Pak Lurah</h2><p>Temui The Guardian terlebih dahulu, petualang.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(complete){modal('<h2>Pak Lurah</h2><p>Terima kasih! Tanda tanganku sudah menjadi bagian dari lentera cahayamu.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}ask(0)}
 function ask(i){stage=2;ui();const o=questions[i];let h='<h2>✦ Village Permit</h2><p class="muted">Pak Lurah · Soal '+(i+1)+'/'+questions.length+'</p><p>'+escapeHtml(o.q)+'</p>';o.a.forEach((a,j)=>{h+='<button class="choice" data-answer="'+j+'">'+String.fromCharCode(65+j)+'. '+escapeHtml(a)+'</button>'});modal(h);document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>evaluate(i,Number(b.dataset.answer)))}
 function evaluate(i,choice){const q=questions[i],right=choice===q.correct;answers.push({question:q.q,selected:choice,correct:right});if(right)lp+=50;else{hp=Math.max(0,hp-1);failed++}ui();const out='<h2 class="'+(right?'success':'danger')+'">'+(right?'✓ Jawaban tepat!':'♥ Nyawa berkurang!')+'</h2><p>'+escapeHtml(q.explain)+'</p>'+(!right?'<p>Kesalahan ini dicatat untuk refleksi, bukan untuk mempermalukanmu.</p>':'')+'<button id="next">Lanjut</button>';modal(out);$('#next').onclick=()=>{if(hp===0){recovery(i+1);return}if(i+1<questions.length)ask(i+1);else finish()}}
