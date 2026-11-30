@@ -12,7 +12,7 @@ let questions=initialQuestions;try{const saved=JSON.parse(localStorage.getItem('
 let scene='village',outside={x:142,y:244},inside={x:385,y:425},visitedStudy=false;
 let name='',player={x:375,y:410},hp=5,lp=0,stage=0,complete=false,answers=[],failed=0,challenge=false,open=false,keys=new Set(),last=0,muted=true;
 const npcs=[{x:366,y:140,label:'Guardian',color:'#f2dfb5'}];
-const mayor={x:385,y:205,label:'Pak Lurah',color:'#c9a16b'};
+const mayor={x:385,y:325,label:'Pak Lurah',color:'#c9a16b'};
 function nearby(x,y,range=65){return Math.hypot(player.x-x,player.y-y)<range}
 function moveScene(next){keys.clear();scene=next;player={...(next==='interior'?inside:outside)};$('#questBox').textContent=next==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':'Quest 02: Temui Pak Lurah'}
 function persist(){try{localStorage.setItem('tll-session',JSON.stringify({name,chosen,hp,lp,stage,complete,answers,failed,questions}))}catch(e){console.warn('Penyimpanan lokal tidak tersedia; permainan tetap berjalan.',e)}}
