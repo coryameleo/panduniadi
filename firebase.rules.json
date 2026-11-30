@@ -1,0 +1,23 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        "players": {
+          ".read": "auth != null && $room.matches(/^[A-Z0-9-]{6,24}$/)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && $room.matches(/^[A-Z0-9-]{6,24}$/)",
+            ".validate": "newData.hasChildren(['name','avatar','x','y','scene','updatedAt']) && newData.childrenCount <= 6",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 18" },
+            "avatar": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+            "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 768" },
+            "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 528" },
+            "scene": { ".validate": "newData.isString() && (newData.val() === 'village' || newData.val() === 'interior')" },
+            "updatedAt": { ".validate": "newData.isNumber()" }
+          }
+        }
+      }
+    }
+  }
+}
