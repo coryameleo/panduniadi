@@ -19,3 +19,15 @@ The PIN is visible in source code and **is not secure authentication**. Never st
 
 ## Development
 Changes are prepared on `dev/the-lost-light-v0.0.1` for review before merging into `main`.
+
+## Victory Screen & Leaderboard (v0.0.7)
+
+Once **Quest 03: The Broken Bond** is complete, a full-screen `SELAMAT!` ending appears with confetti, Light Points, a player title, and a room leaderboard. Use **Kembali ke Desa** to keep exploring; the `🏆 Hasil` shortcut reopens the ending. The ending currently marks the completion of the **three-quest prototype**, not the planned eight-quest full story.
+
+If the player joined a Firebase multiplayer room, their score is submitted once to `rooms/<roomCode>/results/<anonymousUid>` and everyone in the room sees the same rankings. Rankings show completed players only. If playing alone or offline, the ending displays only the local result.
+
+**Firebase setup change:** You must update your Realtime Database Rules with the newest `firebase.rules.json` from this branch (and click **Publish**), or the shared leaderboard will not load. The position syncing rules remain in place.
+
+**Prototype limitations:** scores are currently reported by the browser and are **not verified by a trusted server**; players could manipulate them. The leaderboard is for playtesting, not official grading or student assessment. Scores are retained after disconnect; there is not yet a teacher-controlled room reset. No private BK reflection answers are published to the leaderboard. Avoid using recognizable full names; use nicknames.
+
+**Verification:** Source syntax, HTML element references, and integration hooks were checked; end-to-end multiplayer behavior must still be tested on two devices after publishing Firebase Rules.

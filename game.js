@@ -41,7 +41,7 @@ npcs.forEach(n=>sprite(n.x,n.y,n.color,n.label,Math.hypot(player.x-n.x,player.y-
 sprite(player.x,player.y,colors[chosen],name);drawPeers();
 ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28)}
 function drawPeers(){const peers=window.TLLMultiplayer?.peers||[];peers.filter(p=>p.scene===scene).forEach(p=>sprite(p.x,p.y,colors[p.avatar]||colors[0],p.name));}
-window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene})};
+window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:bondDone,lp})};
 function frame(t){if(!$('#game').classList.contains('hidden')){let dt=Math.min((t-last)/16.67||1,2);last=t;if(!open){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0),len=Math.hypot(dx,dy)||1,spd=2.6*dt;let nx=player.x+dx/len*spd,ny=player.y+dy/len*spd;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny}draw();requestAnimationFrame(frame)}}
 
 function bondStart(npc){
@@ -62,7 +62,7 @@ function bondDecision(){
 }
 function bondAnswer(choice){
  const right=choice===1;answers.push({question:'Menyelesaikan konflik Mira dan Bima',selected:choice,correct:right});
- if(right){bondDone=true;lp+=120;ui();modal('<h2>✨ Friendship Restored!</h2><p>Mira dan Bima memahami sudut pandang masing-masing dan sepakat memberi kabar ketika berhalangan.</p><p><b>+120 Light Points</b> · Light Fragment of Friendship diperoleh.</p><button id="bondDoneButton">Kembali ke desa</button>');$('#bondDoneButton').onclick=close}
+ if(right){bondDone=true;lp+=120;ui();window.dispatchEvent(new CustomEvent('tll:completed',{detail:{name,lp}}));modal('<h2>✨ Friendship Restored!</h2><p>Mira dan Bima memahami sudut pandang masing-masing dan sepakat memberi kabar ketika berhalangan.</p><p><b>+120 Light Points</b> · Light Fragment of Friendship diperoleh.</p><button id="bondDoneButton">Kembali ke desa</button>');$('#bondDoneButton').onclick=()=>{close();window.TLLEnding?.show({name,lp})}}
  else{bondWrong++;failed++;needsGuidance=true;ui();modal('<h2>Side Quest Unlocked!</h2><p>Menghakimi atau membela satu pihak belum menyelesaikan konflik. Temui Guardian untuk mendapatkan petunjuk empati, lalu coba lagi.</p><p class="muted">Jawaban salah tercatat untuk refleksi, tetapi tidak mengurangi nyawa dalam studi kasus ini.</p><button id="bondRetry">Cari Guardian</button>');$('#bondRetry').onclick=close}
 }
 function bondGuardian(){
