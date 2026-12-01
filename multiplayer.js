@@ -78,7 +78,7 @@ joinButton.onclick=async()=>{
   playersRef.on('value',snap=>{
    const data=snap.val()||{};
    API.peers=Object.entries(data).filter(([id,p])=>id!==API.uid&&p&&typeof p.name==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.y))
-   .map(([id,p])=>({id,name:p.name.slice(0,18),avatar:Math.min(7,Math.max(0,Number(p.avatar)||0)),x:p.x,y:p.y,scene:['interior','path','village'].includes(p.scene)?p.scene:'village'}));
+   .map(([id,p])=>({id,name:p.name.slice(0,18),avatar:Math.min(7,Math.max(0,Number(p.avatar)||0)),x:p.x,y:p.y,scene:['interior','path','village','house-self','house-future','house-courage','house-mystery'].includes(p.scene)?p.scene:'village'}));
    counter.textContent=Object.keys(data).length+' / 40 online';
   },e=>say('Gagal membaca pemain: '+e.message,true));
   database.ref('rooms/'+code+'/standings').on('value',snap=>{
