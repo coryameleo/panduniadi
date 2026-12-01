@@ -53,7 +53,22 @@ ID.forEach(id=>{canvases[id]=build(id)});
 window.TLLHouseInteriors=Object.freeze({
  ids:ID,
  idFromScene(scene){return typeof scene==='string'&&scene.startsWith('house-')&&ID.includes(scene.slice(6))?scene.slice(6):null},
- draw(ctx,id){if(canvases[id])ctx.drawImage(canvases[id],0,0)},
+ draw(ctx,id,found=false){
+  if(!canvases[id])return;
+  ctx.drawImage(canvases[id],0,0);
+  // Three distinct searchable clues, away from furniture and exits.
+  const clues={self:[385,300,'MIRROR'],future:[183,277,'SCROLL'],courage:[586,276,'SPARK'],mystery:[385,300,'ARCHIVE']};
+  const clue=clues[id];if(!clue)return;
+  const [cx,cy,label]=clue;
+  ctx.save();ctx.fillStyle=found?'#d9eab0':'#e2cb7d';
+  ctx.fillRect(cx-13,cy-13,26,26);
+  ctx.fillStyle=id==='future'?'#7bafd1':id==='courage'?'#e49c50':'#a8ddd8';
+  ctx.fillRect(cx-9,cy-9,18,18);
+  ctx.fillStyle='#283e35';ctx.fillRect(cx-34,cy-38,68,18);
+  ctx.fillStyle='#f8edba';ctx.textAlign='center';ctx.font='bold 10px sans-serif';
+  ctx.fillText(found?'FOUND':label,cx,cy-25);
+  ctx.restore()
+ },
  blocked(x,y){return x<75||x>690||y<108||y>467||
  (x>86&&x<220&&y>135&&y<230)||
  (x>539&&x<675&&y>135&&y<225)||
@@ -61,6 +76,8 @@ window.TLLHouseInteriors=Object.freeze({
  (x>539&&x<674&&y>325&&y<440)||
  (x>312&&x<454&&y>128&&y<273)
  },
+ findClue(id,x,y){const targets={self:{x:385,y:300},future:{x:183,y:277},courage:{x:586,y:276},mystery:{x:384,y:300}};const p=targets[id];return p&&Math.hypot(x-p.x,y-p.y)<73},
+ nearMentor(x,y){return Math.hypot(x-486,y-326)<65},
  nearObject(x,y){return Math.hypot(x-384,y-294)<83},
  nearExit(x,y){return Math.hypot(x-384,y-455)<52}
 });
