@@ -78,7 +78,19 @@ function base(){
 base();
 window.TLLPathWorld=Object.freeze({
  houses,
- draw(ctx){ctx.drawImage(canvas,0,0)},
+ draw(ctx,active=false){
+  ctx.drawImage(canvas,0,0);
+  if(active){
+   // Visual-only overlay: the already-existing portal remains in the same position.
+   const pulse=0.65+0.22*Math.sin(Date.now()/650);
+   ctx.save();ctx.globalAlpha=pulse;
+   ctx.fillStyle='#bff6e4';ctx.fillRect(374,53,20,42);
+   ctx.fillStyle='#fff5b3';for(const [x,y] of [[350,39],[416,48],[366,94],[403,85],[387,30]])ctx.fillRect(x,y,5,5);
+   ctx.restore();
+   ctx.fillStyle='#163f3d';ctx.fillRect(333,109,102,20);
+   ctx.fillStyle='#f9edb0';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText('PORTAL ACTIVE',384,123);
+  }
+ },
  blocked(x,y){return x<22||x>746||y<40||y>504||houses.some(h=>x>h.x-10&&x<h.x+h.w+10&&y>h.y-11&&y<h.y+105)},
  nearbyHouse(x,y){return houses.find(h=>Math.hypot(x-h.doorX,y-h.doorY)<57)||null},
  portalNear(x,y){return Math.hypot(x-384,y-133)<83}
