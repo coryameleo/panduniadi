@@ -33,7 +33,7 @@ function paint(){
  ranks.slice(0,40).forEach((r,i)=>{
   const item=el('div','ending-rank');item.append(el('span','ending-position',i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1)));
   const who=el('div','ending-player');who.append(el('strong','',r.name+(r.uid===myUid||r.uid==='local'?' (kamu)':'')));
-  who.append(el('small','ending-muted',r.finished?'✓ Quest selesai':('Quest '+r.progress+'/3 · Dalam proses')));
+  who.append(el('small','ending-muted',r.finished?'✓ Quest selesai':('Quest '+r.progress+'/15 · Dalam proses')));
   item.append(who);item.append(el('strong','ending-score',r.score+' LP'));board.append(item)
  });
  if(online&&local&&!ranks.some(r=>r.uid===myUid)){board.append(el('p','ending-muted','Datamu sedang disinkronkan. Periksa koneksi room jika belum muncul.'))}
