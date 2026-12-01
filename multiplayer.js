@@ -30,7 +30,7 @@ function syncStanding(force=false){
  if(!joined||!connected||!myStanding)return;
  const state=getState();if(!state)return;
  const record={name:state.name.slice(0,18),score:Math.min(10000,Math.max(0,Math.floor(state.lp||0))),
-  progress:Math.max(0,Math.min(3,Math.floor(state.progress||0))),finished:!!state.finished};
+  progress:Math.max(0,Math.min(15,Math.floor(state.progress||0))),finished:!!state.finished};
  const signature=JSON.stringify(record);
  if(!force&&signature===lastStanding)return;
  if(!force&&Date.now()-lastStandAt<1100)return;
@@ -78,12 +78,12 @@ joinButton.onclick=async()=>{
   playersRef.on('value',snap=>{
    const data=snap.val()||{};
    API.peers=Object.entries(data).filter(([id,p])=>id!==API.uid&&p&&typeof p.name==='string'&&Number.isFinite(p.x)&&Number.isFinite(p.y))
-   .map(([id,p])=>({id,name:p.name.slice(0,18),avatar:Math.min(7,Math.max(0,Number(p.avatar)||0)),x:p.x,y:p.y,scene:p.scene==='interior'?'interior':'village'}));
+   .map(([id,p])=>({id,name:p.name.slice(0,18),avatar:Math.min(7,Math.max(0,Number(p.avatar)||0)),x:p.x,y:p.y,scene:['interior','path','village'].includes(p.scene)?p.scene:'village'}));
    counter.textContent=Object.keys(data).length+' / 40 online';
   },e=>say('Gagal membaca pemain: '+e.message,true));
   database.ref('rooms/'+code+'/standings').on('value',snap=>{
    const rows=Object.entries(snap.val()||{}).filter(([id,r])=>r&&typeof r.name==='string'&&Number.isFinite(r.score))
-   .map(([id,r])=>({uid:id,name:r.name.slice(0,18),score:Math.max(0,Math.floor(r.score)),progress:Math.max(0,Math.min(3,Number(r.progress)||0)),finished:!!r.finished,finishedAt:Number(r.finishedAt)||0,updatedAt:Number(r.updatedAt)||0}));
+   .map(([id,r])=>({uid:id,name:r.name.slice(0,18),score:Math.max(0,Math.floor(r.score)),progress:Math.max(0,Math.min(15,Number(r.progress)||0)),finished:!!r.finished,finishedAt:Number(r.finishedAt)||0,updatedAt:Number(r.updatedAt)||0}));
    emitStandings(rows)
   },e=>say('Gagal membaca leaderboard: '+e.message,true));
   connectionRef=database.ref('.info/connected');
