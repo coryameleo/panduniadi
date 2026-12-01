@@ -24,3 +24,15 @@
 @keyframes twinkle{50%{filter:drop-shadow(0 0 35px #ffe4a6);transform:scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.confetti-piece{display:none}.ending-star{animation:none}}
 @media(max-width:500px){.ending-screen{padding:14px 10px 32px}.ending-award{gap:10px}.ending-award>strong{width:100%;text-align:center}.ending-content h2{font-size:22px}}
+
+/* v0.0.8: always-visible class leaderboard */
+#leaderboardOpen{font-size:12px;white-space:nowrap;background:#c8a75f;color:#20382a;padding:8px 10px}
+#leaderboardSummary{margin:0 auto 10px;text-align:center}
+.ending-player{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ending-player small{font-size:11px;font-weight:400}
+.ending-rank{min-height:58px}
+@media(max-width:480px){#leaderboardOpen{font-size:11px;padding:7px 8px}.topbar{align-items:center}.stats{flex-wrap:wrap;justify-content:flex-end}.ending-rank{gap:6px}.ending-player strong{font-size:14px}}
+
+.room-toast{position:fixed;z-index:60;top:16px;left:50%;transform:translate(-50%,-20px);opacity:0;pointer-events:none;transition:transform .2s ease,opacity .2s ease;background:#284d39;color:#fae6a5;border:2px solid #dfc67a;border-radius:12px;padding:13px 18px;box-shadow:0 12px 35px #0009;max-width:min(500px,90vw);text-align:center;font-weight:700}
+.room-toast.visible{transform:translate(-50%,0);opacity:1}
+@media(prefers-reduced-motion:reduce){.room-toast{transition:none}}
