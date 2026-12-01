@@ -17,12 +17,12 @@ const bondNpcs=[{x:256,y:390,label:'Mira',color:'#bb7895'},{x:494,y:390,label:'B
 let bondTalked=new Set(),bondDone=false,bondWrong=0,needsGuidance=false;
 function nearby(x,y,range=65){return Math.hypot(player.x-x,player.y-y)<range}
 function moveScene(next){keys.clear();scene=next;player={...(next==='interior'?inside:outside)};$('#questBox').textContent=next==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':'Quest 02: Temui Pak Lurah'}
-function persist(){try{localStorage.setItem('tll-session',JSON.stringify({name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked]}))}catch(e){console.warn('Penyimpanan lokal tidak tersedia; permainan tetap berjalan.',e)}}
+function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,visitedStudy};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
 function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=bondDone?'✓ Quest 03: Friendship Restored!':complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
 $('#closeModal').onclick=close;
-$('#begin').onclick=()=>{const v=$('#nickname').value.trim();if(!v){$('#nickname').focus();$('#startError').textContent='Isi nama panggilan dulu, ya, supaya petualanganmu bisa dimulai.';return}$('#startError').textContent='';name=v;$('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();modal('<h2>✦ The Awakening</h2><p>Hari sekolah yang biasa berubah ketika cahaya misterius membawamu ke hutan asing. Di kejauhan, sebuah pohon raksasa kehilangan cahayanya.</p><p><strong>Guardian:</strong> Selamat datang, '+escapeHtml(name)+'. Temui aku di utara desa. Ada sesuatu yang harus kamu ketahui.</p><button id="go">Mulai menjelajah</button>');$('#go').onclick=close;requestAnimationFrame(frame)};
+$('#begin').onclick=()=>{const v=$('#nickname').value.trim();if(!v){$('#nickname').focus();$('#startError').textContent='Isi nama panggilan dulu, ya, supaya petualanganmu bisa dimulai.';return}$('#startError').textContent='';name=v;$('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();modal('<h2>✦ The Awakening</h2><p>Hari sekolah yang biasa berubah ketika cahaya misterius membawamu ke hutan asing. Di kejauhan, sebuah pohon raksasa kehilangan cahayanya.</p><p><strong>Guardian:</strong> Selamat datang, '+escapeHtml(name)+'. Temui aku di utara desa. Ada sesuatu yang harus kamu ketahui.</p><button id="go">Mulai menjelajah</button>');$('#go').onclick=close;requestAnimationFrame(frame);window.dispatchEvent(new Event('tll:game-ready'))};
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function drawHouse(x,y,w,h,roof){ctx.fillStyle='#ceb58d';ctx.fillRect(x,y+20,w,h-20);ctx.fillStyle=roof;ctx.beginPath();ctx.moveTo(x-8,y+24);ctx.lineTo(x+w/2,y-13);ctx.lineTo(x+w+8,y+24);ctx.closePath();ctx.fill();ctx.fillStyle='#6d5841';ctx.fillRect(x+w/2-10,y+h-27,20,27);ctx.fillStyle='#8fbbbc';ctx.fillRect(x+10,y+30,23,18);ctx.strokeStyle='#705d45';ctx.strokeRect(x+10,y+30,23,18)}
 function tree(x,y,s=1){ctx.fillStyle='#59482f';ctx.fillRect(x-6*s,y,12*s,27*s);ctx.fillStyle='#3c704e';ctx.beginPath();ctx.arc(x,y-12*s,22*s,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6b975e';ctx.beginPath();ctx.arc(x-9*s,y-19*s,12*s,0,Math.PI*2);ctx.fill()}
@@ -42,7 +42,8 @@ sprite(player.x,player.y,colors[chosen],name);drawPeers();
 ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28)}
 function drawPeers(){const peers=window.TLLMultiplayer?.peers||[];peers.filter(p=>p.scene===scene).forEach(p=>sprite(p.x,p.y,colors[p.avatar]||colors[0],p.name));}
 window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:bondDone,lp,progress:bondDone?3:complete?2:stage>0?1:0})};
-function frame(t){if(!$('#game').classList.contains('hidden')){let dt=Math.min((t-last)/16.67||1,2);last=t;if(!open){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0),len=Math.hypot(dx,dy)||1,spd=2.6*dt;let nx=player.x+dx/len*spd,ny=player.y+dy/len*spd;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny}draw();requestAnimationFrame(frame)}}
+let lastPersist=0;
+function frame(t){if(!$('#game').classList.contains('hidden')){if(t-lastPersist>2500){lastPersist=t;persist()}let dt=Math.min((t-last)/16.67||1,2);last=t;if(!open){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0),len=Math.hypot(dx,dy)||1,spd=2.6*dt;let nx=player.x+dx/len*spd,ny=player.y+dy/len*spd;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny}draw();requestAnimationFrame(frame)}}
 
 function bondStart(npc){
  if(!complete){modal('<h2>🔒 The Broken Bond</h2><p>Selesaikan tugas Pak Lurah terlebih dahulu sebelum membantu Mira dan Bima.</p><button id="bondOk">Mengerti</button>');$('#bondOk').onclick=close;return}
@@ -81,5 +82,23 @@ function studio(){const q=questions[0];modal('<h2>📚 Teacher Studio — Local 
 function showResults(){modal('<h2>📊 Hasil Demo</h2><p>Nama: '+escapeHtml(name)+'</p><p>Jawaban: '+answers.length+' · Benar: '+answers.filter(x=>x.correct).length+' · Salah: '+failed+'</p><button id="export">Export CSV (bisa dibuka Excel)</button><button id="backStudio">Kembali</button>');$('#export').onclick=()=>{let csv='Nama,Soal,Jawaban Benar\r\n'+answers.map(a=>[name,a.question,a.correct?'Ya':'Tidak'].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');let url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));let el=document.createElement('a');el.href=url;el.download='the-lost-light-hasil.csv';el.click();setTimeout(()=>URL.revokeObjectURL(url),500)};$('#backStudio').onclick=studio}
 $('#interact').onclick=interact;$('#teacherKey').onclick=teacher;
 function key(e,on){const map={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',a:'left',s:'down',d:'right',W:'up',A:'left',S:'down',D:'right'};const target=e.target;const editing=!!(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target.tagName)));const playing=!$('#game').classList.contains('hidden');if(!playing||editing){if(map[e.key]&&!on)keys.delete(map[e.key]);return}if(map[e.key]){e.preventDefault();on?keys.add(map[e.key]):keys.delete(map[e.key])}else if(on&&(e.key==='e'||e.key==='E'||e.key===' ')&&!open){e.preventDefault();interact()}}
+function restoreGame(){
+ try{
+ const raw=sessionStorage.getItem('tll-live-session');if(!raw)return;
+ const data=JSON.parse(raw);if(!data||typeof data.name!=='string'||!data.name.trim())return;
+ name=data.name.slice(0,18);chosen=Number.isInteger(data.chosen)?Math.max(0,Math.min(7,data.chosen)):0;
+ hp=Math.max(0,Math.min(5,Number(data.hp)||0));lp=Math.max(0,Number(data.lp)||0);stage=Math.max(0,Number(data.stage)||0);
+ complete=!!data.complete;bondDone=!!data.bondDone;bondWrong=Number(data.bondWrong)||0;
+ bondTalked=new Set(Array.isArray(data.bondTalked)?data.bondTalked.filter(x=>x==='Mira'||x==='Bima'):[]);
+ needsGuidance=!!data.needsGuidance;visitedStudy=!!data.visitedStudy;
+ answers=Array.isArray(data.answers)?data.answers:[];failed=Number(data.failed)||0;
+ scene=data.scene==='interior'?'interior':'village';
+ if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y))player={x:data.player.x,y:data.player.y};
+ $('#nickname').value=name;
+ $('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();
+ requestAnimationFrame(frame);
+ }catch(e){console.warn('Tidak dapat memulihkan sesi sebelumnya.',e)}
+}
+restoreGame();
 document.addEventListener('keydown',e=>key(e,true));document.addEventListener('keyup',e=>key(e,false));window.addEventListener('blur',()=>keys.clear());document.querySelectorAll('[data-dir]').forEach(el=>{let dir=el.dataset.dir;el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);keys.add(dir)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>keys.delete(dir))});
 })();
