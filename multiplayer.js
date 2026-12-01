@@ -95,6 +95,7 @@ joinButton.onclick=async()=>{
   const address=new URL(location.href);address.searchParams.set('room',code);history.replaceState(null,'',address.toString());
   roomInput.disabled=true;makeButton.disabled=true;joinButton.textContent='Connected ✓';joinButton.disabled=true;
   window.setInterval(()=>{syncPosition();syncStanding()},300);
+  window.addEventListener('tll:completed',()=>syncStanding(true));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncPosition(true);syncStanding(true)}});
   window.addEventListener('pageshow',()=>{syncPosition(true);syncStanding(true)});
   API.submitResult=async()=>{
@@ -106,4 +107,7 @@ joinButton.onclick=async()=>{
   say('Gagal masuk room: '+e.message,true);joining=false;joined=false;API.ready=false;API.room=null;joinButton.disabled=false
  }
 };
+function autoJoin(){if(roomInput.value&&getState()&&!joined&&!joining&&!joinButton.disabled)joinButton.click()}
+window.addEventListener('tll:game-ready',autoJoin);
+setTimeout(autoJoin,0);
 })();
