@@ -31,3 +31,21 @@ If the player joined a Firebase multiplayer room, their score is submitted once 
 **Prototype limitations:** scores are currently reported by the browser and are **not verified by a trusted server**; players could manipulate them. The leaderboard is for playtesting, not official grading or student assessment. Scores are retained after disconnect; there is not yet a teacher-controlled room reset. No private BK reflection answers are published to the leaderboard. Avoid using recognizable full names; use nicknames.
 
 **Verification:** Source syntax, HTML element references, and integration hooks were checked; end-to-end multiplayer behavior must still be tested on two devices after publishing Firebase Rules.
+
+## Update v0.0.8 — Class leaderboard, keyboard, reconnect
+
+- Tombol **🏆 Leaderboard** selalu muncul dalam game. Daftar kini menampilkan semua peserta yang sudah bergabung dengan room, termasuk yang masih dalam proses Quest 1–3, beserta Light Points, status, dan jumlah quest.
+- Setelah Quest 03, masing-masing pemain menerima layar **SELAMAT!** dan confetti; pengguna lain menerima notifikasi singkat ketika teman selesai. Guru dan siswa dapat membuka leaderboard tanpa menamatkan game.
+- Leaderboard memakai `rooms/<code>/standings/<anonymousUid>` yang tetap ada ketika pemain offline. Daftar **online** adalah fitur berbeda dan hanya menampilkan koneksi aktif.
+- Saat jaringan HP putus dan tersambung kembali, kehadiran otomatis didaftarkan kembali. Progres satu tab disimpan dalam `sessionStorage`, agar ketika tab dimuat ulang game dan room bisa dipulihkan. Jika browser menghapus penyimpanan, tab ditutup permanen, atau sesi autentikasi anonim berubah, pemulihan mungkin tidak berhasil.
+- Tombol **E / Space / WASD** hanya berlaku saat layar game aktif dan fokus bukan pada field input, textarea, atau kontrol edit lain.
+
+### WAJIB: Realtime Database Rules
+Setelah merge, buka Firebase Console → Realtime Database → Rules. **Ganti seluruh Rules** dengan file `firebase.rules.json` versi v0.0.8 ini, lalu klik **Publish**. Rules sebelumnya tidak mengenali path `standings`, sehingga leaderboard akan menolak read/write. Jangan menggunakan aturan publik.
+
+### Batasan
+- Skor dan progres masih dihitung di browser dan **belum anti-cheat**. Jangan gunakan untuk menentukan nilai akademik resmi.
+- Sesi di browser yang benar-benar ditutup tidak dapat menampilkan gerakan live, meskipun nama dan peringkatnya tersimpan.
+- Room saat ini tidak memiliki reset resmi; gunakan kode room baru pada setiap kelas.
+- Dua tab dari browser/profile Firebase yang sama dapat menggunakan Anonymous UID yang sama. Untuk menguji dua karakter dari satu perangkat, gunakan profil browser terpisah atau private window.
+- Sinkronisasi sudah melalui kode tetapi belum diuji dengan puluhan perangkat atau semua kondisi sleep di iOS/Android.
