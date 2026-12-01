@@ -16,12 +16,18 @@ const npcs=[{x:366,y:140,label:'Guardian',color:'#f2dfb5'}];
 const mayor={x:385,y:325,label:'Pak Lurah',color:'#c9a16b'};
 const bondNpcs=[{x:256,y:390,label:'Mira',color:'#bb7895'},{x:494,y:390,label:'Bima',color:'#7692ad'}];
 let bondTalked=new Set(),bondDone=false,bondWrong=0,needsGuidance=false;
+let expansionDone={self:false,future:false,courage:false},portalAwakened=false;
+const questHouseOrder=['self','future','courage'];
+const questNames={self:'Quest 04 · The Mirror of Self',future:'Quest 05 · Crossroads of Choices',courage:'Quest 06 · The Courage Trial'};
+function progressNumber(){return !bondDone?(complete?2:stage>0?1:0):expansionDone.courage?6:expansionDone.future?5:expansionDone.self?4:3}
+function expansionComplete(){return questHouseOrder.every(id=>expansionDone[id])}
+function expansionStatus(){return expansionComplete()?'✦ Portal aktif · Temui gerbang di utara':!bondDone?'Selesaikan Quest 03 di desa dahulu':expansionDone.future?'Quest 06 · House of Courage':expansionDone.self?'Quest 05 · House of Future':'Quest 04 · House of Self'}
 function nearby(x,y,range=65){return Math.hypot(player.x-x,player.y-y)<range}
 function moveScene(next){keys.clear();scene=next;player={...(next==='interior'?inside:next==='path'?southernArrival:outside)};$('#questBox').textContent=next==='path'?'Path of Light · Jelajahi rumah dan portal':next==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':'Quest 02: Temui Pak Lurah'}
 function crossNorth(){keys.clear();scene='path';player={...southernArrival};ui()}
 function crossSouth(){keys.clear();scene='village';player={...northernArrival};ui()}
-function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,visitedStudy};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
-function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='path'?'Path of Light · Portal menuju SMANCIL terkunci':bondDone?'✓ Quest 03: Friendship Restored!':complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
+function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,visitedStudy,expansionDone,portalAwakened};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
+function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='path'?expansionStatus():bondDone?expansionStatus():complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
 $('#closeModal').onclick=close;
@@ -33,7 +39,7 @@ function sprite(x,y,col,label,highlight=false){ctx.fillStyle='#182d2366';ctx.beg
 const obstacles=[{x:64,y:96,w:156,h:113},{x:527,y:100,w:170,h:120},{x:565,y:343,w:120,h:106},{x:73,y:332,w:122,h:105},{x:264,y:226,w:250,h:90}];
 function blocked(x,y){if(scene==='path')return window.TLLPathWorld?window.TLLPathWorld.blocked(x,y):true;if(scene==='interior'){const furnishings=[{x:105,y:138,w:105,h:70},{x:535,y:138,w:115,h:90},{x:110,y:340,w:94,h:90},{x:570,y:320,w:88,h:92}];return x<72||x>696||y<102||y>476||furnishings.some(o=>x>o.x-10&&x<o.x+o.w+10&&y>o.y-10&&y<o.y+o.h+10)}return x<22||x>746||y<40||y>504||obstacles.some(o=>x>o.x-11&&x<o.x+o.w+11&&y>o.y-12&&y<o.y+o.h+12)}
 function drawInterior(){ctx.fillStyle='#574637';ctx.fillRect(0,0,768,528);ctx.fillStyle='#a47e53';ctx.fillRect(54,84,660,414);for(let y=91;y<489;y+=29){ctx.fillStyle=y%2?'#b98f62':'#b58b5f';ctx.fillRect(60,y,648,3)}ctx.fillStyle='#4e3e35';ctx.fillRect(53,83,661,20);ctx.fillRect(53,84,20,412);ctx.fillRect(697,84,17,412);ctx.fillStyle='#e1c68d';ctx.fillRect(355,475,60,23);ctx.fillStyle='#342d29';ctx.fillRect(367,469,38,28);ctx.fillStyle='#a16e49';ctx.fillRect(105,138,105,70);ctx.fillStyle='#dcc59c';ctx.fillRect(112,145,91,55);ctx.fillStyle='#69472f';ctx.fillRect(535,138,115,90);for(let x=545;x<640;x+=24){ctx.fillStyle='#cfab75';ctx.fillRect(x,149,8,65);ctx.fillStyle='#587764';ctx.fillRect(x+8,149,8,58)}ctx.fillStyle='#6e5137';ctx.fillRect(110,340,94,90);ctx.fillStyle='#b69b72';ctx.fillRect(570,320,88,92);ctx.fillStyle='#dbc9a1';ctx.fillRect(282,174,202,106);ctx.strokeStyle='#785537';ctx.lineWidth=7;ctx.strokeRect(282,174,202,106);ctx.fillStyle='#50402e';ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText('BALAI DESA',384,125);ctx.fillStyle='#fff0a9';ctx.font='13px sans-serif';ctx.fillText('📜 Arsip Desa',157,330);sprite(mayor.x,mayor.y,mayor.color,mayor.label,nearby(mayor.x,mayor.y,78));sprite(player.x,player.y,colors[chosen],name);ctx.fillStyle='#253e35';ctx.fillRect(10,10,146,27);ctx.fillStyle='#ffe7aa';ctx.textAlign='left';ctx.fillText('✦ Balai Desa',20,29);ctx.fillStyle='#fcdda2';ctx.fillText('EXIT ↓',377,512)}
-function draw(){if(scene==='interior'){drawInterior();drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx);else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
+function draw(){if(scene==='interior'){drawInterior();drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
 ctx.fillStyle='#809f64';for(let x=9;x<768;x+=34)for(let y=8;y<528;y+=29){ctx.fillRect(x+(y%3)*3,y,3,5);ctx.fillRect(x+7,y+4,2,4)}
 ctx.fillStyle='#d8c49a';ctx.fillRect(347,42,58,486);ctx.fillRect(35,298,700,52);
 drawHouse(65,116,154,92,'#a56b53');drawHouse(528,120,170,100,'#80679a');drawHouse(566,365,118,84,'#b48c5c');drawHouse(74,350,119,86,'#a7775d');
@@ -45,7 +51,7 @@ npcs.forEach(n=>sprite(n.x,n.y,n.color,n.label,Math.hypot(player.x-n.x,player.y-
 sprite(player.x,player.y,colors[chosen],name);drawPeers();
 ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28)}
 function drawPeers(){const peers=window.TLLMultiplayer?.peers||[];peers.filter(p=>p.scene===scene).forEach(p=>sprite(p.x,p.y,colors[p.avatar]||colors[0],p.name));}
-window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:bondDone,lp,progress:bondDone?3:complete?2:stage>0?1:0})};
+window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:false,lp,progress:progressNumber()})};
 let lastPersist=0;
 function frame(t){if(!$('#game').classList.contains('hidden')){if(t-lastPersist>2500){lastPersist=t;persist()}let dt=Math.min((t-last)/16.67||1,2);last=t;if(!open){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0),len=Math.hypot(dx,dy)||1,spd=2.6*dt;let nx=player.x+dx/len*spd,ny=player.y+dy/len*spd;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny;if(scene==='village'&&player.y<=50&&player.x>=348&&player.x<=408)crossNorth();else if(scene==='path'&&player.y>=490&&player.x>=350&&player.x<=418)crossSouth()}draw();requestAnimationFrame(frame)}}
 
@@ -67,7 +73,7 @@ function bondDecision(){
 }
 function bondAnswer(choice){
  const right=choice===1;answers.push({question:'Menyelesaikan konflik Mira dan Bima',selected:choice,correct:right});
- if(right){bondDone=true;lp+=120;ui();window.dispatchEvent(new CustomEvent('tll:completed',{detail:{name,lp}}));modal('<h2>✨ Friendship Restored!</h2><p>Mira dan Bima memahami sudut pandang masing-masing dan sepakat memberi kabar ketika berhalangan.</p><p><b>+120 Light Points</b> · Light Fragment of Friendship diperoleh.</p><button id="bondDoneButton">Kembali ke desa</button>');$('#bondDoneButton').onclick=()=>{close();window.TLLEnding?.show({name,lp})}}
+ if(right){bondDone=true;lp+=120;ui();modal('<h2>✨ Friendship Restored!</h2><p>Mira dan Bima memahami sudut pandang masing-masing dan sepakat memberi kabar ketika berhalangan.</p><p><b>+120 Light Points</b> · Light Fragment of Friendship diperoleh.</p><button id="bondDoneButton">Kembali ke desa</button>');$('#bondDoneButton').onclick=()=>{close();modal('<h2>✦ Chapter I Berlanjut!</h2><p>Persahabatan Mira dan Bima telah pulih. Tiga rumah di Path of Light kini menunggu kedatanganmu!</p><p>Pergilah melewati Guardian dan selesaikan Quest 04–06 untuk menghidupkan portal.</p><button id="continuePath">Jelajahi Path of Light</button>');$('#continuePath').onclick=close}}
  else{bondWrong++;failed++;needsGuidance=true;const lost=Math.min(10,lp);lp=Math.max(0,lp-10);ui();modal('<h2>Side Quest Unlocked!</h2><p>Menghakimi atau membela satu pihak belum menyelesaikan konflik. Temui Guardian untuk mendapatkan petunjuk empati, lalu coba lagi.</p><p class="danger">Jawaban belum tepat: −'+lost+' LP (maksimal −10 LP; skor tidak bisa negatif).</p><p class="muted">Jawaban salah tetap dicatat untuk refleksi, tetapi tidak mengurangi nyawa dalam studi kasus ini.</p><button id="bondRetry">Cari Guardian</button>');$('#bondRetry').onclick=close}
 }
 function bondGuardian(){
@@ -76,10 +82,84 @@ function bondGuardian(){
  $('#bondGuided').onclick=()=>{needsGuidance=false;ui();close()};return true
 }
 
+
+function questComplete(id,reward,fragment){
+ if(expansionDone[id])return;
+ expansionDone[id]=true;
+ lp+=reward;
+ if(expansionComplete())portalAwakened=true;
+ ui();
+ const next=expansionComplete()?'Ketiga fragmen berhasil dikumpulkan. Pergilah ke portal di ujung utara Path of Light!':expansionStatus();
+ modal('<h2>✨ '+escapeHtml(questNames[id])+' Complete!</h2><p>Fragmen '+escapeHtml(fragment)+' telah kamu peroleh.</p><p><b>+'+reward+' LP</b> · '+escapeHtml(next)+'</p><button id="questContinue">Lanjutkan perjalanan</button>');
+ $('#questContinue').onclick=close
+}
+function questGate(id){
+ if(expansionDone[id])return false;
+ if(!bondDone){modal('<h2>🔒 Quest Belum Terbuka</h2><p>Selesaikan Quest 03: The Broken Bond di Village of Light terlebih dahulu.</p><button id="questClose">Mengerti</button>');$('#questClose').onclick=close;return true}
+ const idx=questHouseOrder.indexOf(id);
+ if(idx>0&&!expansionDone[questHouseOrder[idx-1]]){
+  modal('<h2>🔒 '+escapeHtml(questNames[id])+'</h2><p>Kamu perlu menyelesaikan '+escapeHtml(questNames[questHouseOrder[idx-1]])+' dahulu untuk mendapatkan petunjuk yang dibutuhkan.</p><button id="questClose">Baik</button>');$('#questClose').onclick=close;return true
+ }
+ return false
+}
+function questSelf(){
+ modal('<h2>✦ Quest 04: The Mirror of Self</h2><p class="muted">House of Self · Mengenali potensi diri</p><p>Cermin ajaib bertanya: <em>Kekuatan seperti apa yang ingin kamu kembangkan sebagai seorang pelajar?</em></p><p>Tidak ada pilihan salah. Semua potensi bisa berkembang melalui latihan dan pengalaman.</p><button class="choice" data-self="0">🌱 Kreativitas — mencoba ide yang berbeda</button><button class="choice" data-self="1">🤝 Empati — memahami perasaan orang lain</button><button class="choice" data-self="2">🧭 Ketekunan — berusaha ketika menghadapi kesulitan</button>');
+ document.querySelectorAll('[data-self]').forEach(b=>b.onclick=()=>{
+  const strengths=['kreativitas','empati','ketekunan'];const strength=strengths[Number(b.dataset.self)];
+  modal('<h2>🪞 Cermin Menyala</h2><p>Kamu memilih <b>'+escapeHtml(strength)+'</b> sebagai kekuatan yang ingin dikembangkan.</p><p>Potensi tidak harus langsung sempurna. Kamu bisa melatihnya melalui tindakan kecil dan refleksi.</p><p class="muted">Renungkan dalam hati: satu langkah nyata apa yang bisa kamu lakukan minggu ini? Tidak perlu menuliskan pengalaman pribadi.</p><button id="selfConfirm">Ambil Fragment of Self</button>');
+  $('#selfConfirm').onclick=()=>questComplete('self',60,'of Self')
+ })
+}
+function questFuture(){
+ modal('<h2>✦ Quest 05: Crossroads of Choices</h2><p class="muted">House of Future · Pengambilan keputusan</p><p>Kamu ditawari kegiatan yang menarik, tetapi waktunya bertabrakan dengan persiapan ujian. Pilihan mana yang paling bijak?</p><button class="choice" data-future="0">Ikuti saja agar tidak ketinggalan teman, tanpa melihat jadwal.</button><button class="choice" data-future="1">Timbang prioritas, cari informasi, dan susun rencana realistis sebelum memilih.</button><button class="choice" data-future="2">Hindari semua kegiatan baru karena takut gagal.</button>');
+ document.querySelectorAll('[data-future]').forEach(b=>b.onclick=()=>{
+  if(Number(b.dataset.future)===1){
+   modal('<h2>🧭 Pilihan yang Dipertimbangkan</h2><p>Hebat! Menimbang konsekuensi dan menyusun prioritas membantu mengambil keputusan yang lebih bertanggung jawab.</p><button id="futureConfirm">Ambil Fragment of Future</button>');
+   $('#futureConfirm').onclick=()=>{answers.push({question:'Crossroads of Choices: menimbang pilihan dan prioritas',selected:1,correct:true});questComplete('future',80,'of Future')}
+  }else{
+   const lost=Math.min(10,lp);lp=Math.max(0,lp-10);failed++;answers.push({question:'Crossroads of Choices: menimbang pilihan dan prioritas',selected:Number(b.dataset.future),correct:false});ui();
+   modal('<h2>✨ Coba Pertimbangkan Lagi</h2><p>Memilih hanya karena tekanan teman atau menghindari semua peluang dapat mengabaikan kebutuhan dan tujuanmu.</p><p class="danger">-'+lost+' LP</p><button id="futureRetry">Coba Lagi</button>');
+   $('#futureRetry').onclick=questFuture
+  }
+ })
+}
+function questCourage(){
+ modal('<h2>✦ Quest 06: The Courage Trial</h2><p class="muted">House of Courage · Growth mindset</p><p>Kamu mendapat nilai lebih rendah dari yang diharapkan, padahal sudah berusaha. Apa langkah pertama yang paling membantu?</p><button class="choice" data-courage="0">Menyimpulkan bahwa aku tidak berbakat dan berhenti mencoba.</button><button class="choice" data-courage="1">Menyalahkan teman dan menolak masukan.</button><button class="choice" data-courage="2">Mengevaluasi cara belajar, mencari bantuan bila perlu, lalu mencoba strategi baru.</button>');
+ document.querySelectorAll('[data-courage]').forEach(b=>b.onclick=()=>{
+  if(Number(b.dataset.courage)===2){
+   modal('<h2>🔥 Keberanian Sesungguhnya</h2><p>Keberanian bukan berarti tidak pernah gagal. Keberanian adalah berani belajar, meminta bantuan, dan mencoba strategi yang lebih baik.</p><button id="courageConfirm">Ambil Fragment of Courage</button>');
+   $('#courageConfirm').onclick=()=>{answers.push({question:'The Courage Trial: growth mindset',selected:2,correct:true});questComplete('courage',90,'of Courage')}
+  }else{
+   const lost=Math.min(10,lp);lp=Math.max(0,lp-10);failed++;answers.push({question:'The Courage Trial: growth mindset',selected:Number(b.dataset.courage),correct:false});ui();
+   modal('<h2>✨ Bangkit dan Belajar</h2><p>Kesalahan adalah informasi untuk memperbaiki strategi, bukan penentu nilai dirimu.</p><p class="danger">-'+lost+' LP</p><button id="courageRetry">Coba Lagi</button>');
+   $('#courageRetry').onclick=questCourage
+  }
+ })
+}
+function questHouse(h){
+ if(h.id==='mystery'){
+  modal('<h2>📜 The Sealed Archive</h2><p>Di balik pintu, ada catatan tentang dunia yang sangat familiar: sebuah sekolah dengan lorong, kelas, dan lapangan.</p><p class="muted">Petunjuk misteri tersedia, tetapi tempat ini bukan quest wajib.</p><button id="archiveBack">Kembali</button>');$('#archiveBack').onclick=close;return
+ }
+ if(expansionDone[h.id]){
+  modal('<h2>✓ '+escapeHtml(questNames[h.id])+'</h2><p>Kamu sudah memperoleh fragmen rumah ini. '+escapeHtml(expansionStatus())+'</p><button id="houseDoneBack">Kembali</button>');$('#houseDoneBack').onclick=close;return
+ }
+ if(questGate(h.id))return;
+ ({self:questSelf,future:questFuture,courage:questCourage})[h.id]()
+}
+function questPortal(){
+ if(!expansionComplete()){
+  const count=questHouseOrder.filter(id=>expansionDone[id]).length;
+  modal('<h2>🔒 Portal Tersegel</h2><p>Cahaya portal belum pulih. Kumpulkan tiga fragmen dari House of Self, House of Future, dan House of Courage.</p><p><b>'+count+'/3 fragmen</b> terkumpul.</p><p>'+escapeHtml(expansionStatus())+'</p><button id="portalClose">Kembali menjelajah</button>');
+  $('#portalClose').onclick=close;return
+ }
+ modal('<h2>✨ THE PORTAL AWAKENS ✨</h2><p>Tiga fragmen cahaya bersatu. Portal kini menyala!</p><p><em>Guardian: "Cahaya yang kamu cari berasal dari tempat yang jauh lebih dekat daripada yang kamu bayangkan..."</em></p><p><b>Chapter II: The Familiar World</b> — akan membawa petualang ke SMANCIL setelah peta sekolah dibangun.</p><p class="muted">Quest 01–06 selesai. Kamu boleh kembali menjelajahi dunia fantasi; tidak ada akhir permainan yang dipaksakan di sini.</p><button id="portalClose">Kembali ke Path of Light</button>');
+ $('#portalClose').onclick=close
+}
+
 function interact(){if(open)return;if(scene==='path'){
- if(window.TLLPathWorld?.portalNear(player.x,player.y)){modal('<h2>✦ Portal Tersegel</h2><p>Gerbang menuju sebuah tempat yang sangat familiar masih kehilangan cahayanya.</p><p>Quest 04–06 akan membuka jalur ini. Untuk sekarang, jelajahi keempat rumah dan kembali saat petualangan berlanjut.</p><button id="pathClose">Tutup</button>');$('#pathClose').onclick=close;return}
+ if(window.TLLPathWorld?.portalNear(player.x,player.y)){questPortal();return}
  const h=window.TLLPathWorld?.nearbyHouse(player.x,player.y);
- if(h){modal('<h2>'+escapeHtml(h.label)+'</h2><p>'+escapeHtml(h.blurb)+'</p><p class="muted">Area ini sudah dibangun sebagai fondasi perluasan wilayah. Quest dan interior akan ditambahkan pada tahap selanjutnya.</p><button id="pathClose">Kembali menjelajah</button>');$('#pathClose').onclick=close;return}
+ if(h){questHouse(h);return}
  modal('<h2>✦ Path of Light</h2><p>Temukan empat rumah di sepanjang jalan atau dekati portal di utara. Ikuti jalan ke selatan untuk kembali ke Village of Light.</p><button id="pathClose">Lanjut menjelajah</button>');$('#pathClose').onclick=close;return
  }if(scene==='village'&&nearby(142,239,54)){moveScene('interior');ui();return}if(scene==='interior'&&nearby(385,462,54)){moveScene('village');ui();return}if(scene==='interior'&&nearby(157,301,80)){modal('<h2>📜 Arsip Desa</h2><p>Catatan lama menyebutkan bahwa cahaya pohon kehidupan pernah menyentuh dunia di luar desa. Ada gambar sebuah bangunan yang tampak seperti... sekolah?</p><button id="ok">Simpan petunjuk</button>');$('#ok').onclick=()=>{if(!visitedStudy){visitedStudy=true;lp+=10;ui()}close()};return}if(scene==='village'){const friend=bondNpcs.find(n=>nearby(n.x,n.y,68));if(friend){bondStart(friend);return}}let npc=scene==='interior'?(nearby(mayor.x,mayor.y,79)?mayor:null):npcs.find(n=>nearby(n.x,n.y,75));if(!npc){modal('<h2>Exploration</h2><p>Dekati pintu, karakter NPC, atau Arsip Desa, lalu tekan <b>INTERACT</b>.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(npc.label==='Guardian'&&bondGuardian())return;if(npc.label==='Guardian'){modal('<h2>✦ The Guardian</h2><p>Pohon cahaya sedang meredup. Hanya petualang yang mau memahami diri dan membantu orang lain yang dapat memulihkannya.</p><p>Carilah Pak Lurah di sebelah barat desa. Ia menyimpan tanda pertama untuk perjalananmu.</p><button id="accept">Accept Quest</button>');$('#accept').onclick=()=>{if(stage===0)stage=1;ui();close()};return}if(stage===0){modal('<h2>Pak Lurah</h2><p>Temui The Guardian terlebih dahulu, petualang.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(complete){modal('<h2>Pak Lurah</h2><p>Terima kasih! Tanda tanganku sudah menjadi bagian dari lentera cahayamu.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}ask(0)}
 function ask(i){stage=2;ui();const o=questions[i];let h='<h2>✦ Village Permit</h2><p class="muted">Pak Lurah · Soal '+(i+1)+'/'+questions.length+'</p><p>'+escapeHtml(o.q)+'</p>';o.a.forEach((a,j)=>{h+='<button class="choice" data-answer="'+j+'">'+String.fromCharCode(65+j)+'. '+escapeHtml(a)+'</button>'});modal(h);document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>evaluate(i,Number(b.dataset.answer)))}
@@ -100,6 +180,8 @@ function restoreGame(){
  complete=!!data.complete;bondDone=!!data.bondDone;bondWrong=Number(data.bondWrong)||0;
  bondTalked=new Set(Array.isArray(data.bondTalked)?data.bondTalked.filter(x=>x==='Mira'||x==='Bima'):[]);
  needsGuidance=!!data.needsGuidance;visitedStudy=!!data.visitedStudy;
+ if(data.expansionDone&&typeof data.expansionDone==='object'){for(const id of questHouseOrder)expansionDone[id]=!!data.expansionDone[id]}
+ portalAwakened=expansionComplete();
  answers=Array.isArray(data.answers)?data.answers:[];failed=Number(data.failed)||0;
  scene=data.scene==='interior'?'interior':data.scene==='path'?'path':'village';
  if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y))player={x:data.player.x,y:data.player.y};
