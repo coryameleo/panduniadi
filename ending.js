@@ -6,7 +6,7 @@ const panel=$('endingScreen'),board=$('endingBoard'),confetti=$('confettiLayer')
  heading=$('endingHeading'),points=$('endingPoints'),title=$('endingTitle'),note=$('endingNote'),
  reopen=$('reopenEnding'),browse=$('leaderboardOpen'),summary=$('leaderboardSummary'),eyebrow=$('endingEyebrow'),
  subtitle=$('endingSubtitle'),award=$('endingAward');
-let state=null,rows=[],displayMode='board';
+let state=null,rows=[],displayMode='board',initialStandingsSeen=false,knownCompleted=new Set(),noticeTimeout=null;
 function getLocal(){const g=window.TLLGame;return g&&g.started()?g.getState():null}
 function label(s){return s>=300?'Guardian of Light':s>=200?'Light Keeper':'Brave Explorer'}
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n}
@@ -56,6 +56,23 @@ again.onclick=()=>{if(state)show(state)};
 reopen.onclick=()=>show();
 browse.onclick=showBoard;
 window.addEventListener('tll:completed',e=>finish(e.detail||{}));
-window.addEventListener('tll:leaderboard',e=>{rows=Array.isArray(e.detail)?e.detail:[];if(!panel.classList.contains('hidden'))paint();const count=rows.filter(x=>x.finished).length;browse.textContent='🏆 Leaderboard'+(count?' ('+count+' selesai)':'')});
+window.addEventListener('tll:leaderboard',e=>{
+ const next=Array.isArray(e.detail)?e.detail:[];
+ if(initialStandingsSeen){
+  const mine=window.TLLMultiplayer&&window.TLLMultiplayer.uid;
+  const newlyFinished=next.find(p=>p.finished&&p.uid!==mine&&!knownCompleted.has(p.uid));
+  if(newlyFinished){
+   let toast=document.getElementById('roomAchievementToast');
+   if(!toast){toast=el('div','room-toast');toast.id='roomAchievementToast';toast.setAttribute('role','status');document.body.append(toast)}
+   toast.textContent='🏆 '+newlyFinished.name+' menyelesaikan petualangan!';
+   toast.classList.add('visible');if(noticeTimeout)clearTimeout(noticeTimeout);
+   noticeTimeout=setTimeout(()=>toast.classList.remove('visible'),4500)
+  }
+ }
+ rows=next;knownCompleted=new Set(next.filter(p=>p.finished).map(p=>p.uid));initialStandingsSeen=true;
+ if(!panel.classList.contains('hidden'))paint();
+ const count=rows.filter(p=>p.finished).length;
+ browse.textContent='🏆 Leaderboard'+(count?' ('+count+' selesai)':'')
+});
 window.TLLEnding={show,showBoard,finish};
 })();
