@@ -13,7 +13,17 @@ function endingStory(){return state?.endingType&&window.TLLSchoolStory?.endings?
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n}
 function sorted(){
  const local=getLocal(),list=rows.slice();
- if(!window.TLLMultiplayer||!window.TLLMultiplayer.ready){if(local)list.push({uid:'local',name:local.name,score:local.lp||0,progress:local.progress||0,finished:!!local.finished,finishedAt:0})}
+ const multiplayer=window.TLLMultiplayer,uid=multiplayer?.uid;
+ // My own state is authoritative on my device while Firebase catches up.
+ // Do not display a stale Quest 03 entry next to a completed 15/15 ending.
+ if(local){
+  const own={uid:uid&&multiplayer?.ready?uid:'local',name:local.name,
+   score:Math.max(0,Number(local.lp)||0),progress:Number(local.progress)||0,
+   finished:!!local.finished,finishedAt:0,localPending:!!(multiplayer?.ready&&!multiplayer.standingSynced)};
+  const index=list.findIndex(r=>r.uid===own.uid);
+  if(index>=0)list[index]={...list[index],...own};
+  else list.push(own)
+ }
  return list.sort((a,b)=>b.score-a.score||Number(b.finished)-Number(a.finished)||a.finishedAt-b.finishedAt||a.name.localeCompare(b.name))
 }
 function paint(){
@@ -27,14 +37,18 @@ function paint(){
  const online=window.TLLMultiplayer&&window.TLLMultiplayer.ready;
  const ranks=sorted(),finished=ranks.filter(x=>x.finished).length;
  summary.textContent=finished+' selesai · '+ranks.length+' peserta tercatat';
- note.textContent=online?'Skor dan progres tersinkronisasi dari room ini. Siswa yang offline sementara tetap tercantum.':'Belum tergabung ke room online. Ini hasil lokal perangkatmu.';
+ const sync=window.TLLMultiplayer;
+ note.textContent=!online?'Belum tergabung ke room online. Ini hasil lokal perangkatmu.':
+ sync?.syncError?'⚠ Skor lokalmu belum tersimpan di Firebase: '+sync.syncError+' · Periksa koneksi dan Firebase Rules.':
+ sync?.standingSynced?'Skor dan progresmu telah dikirim ke room. Siswa offline tetap tercantum.':
+ 'Skor lokalmu ditampilkan sementara. Sedang menunggu konfirmasi sinkronisasi Firebase.';
  board.replaceChildren();
  if(!ranks.length){board.append(el('p','ending-muted','Belum ada peserta. Bergabung ke room agar leaderboard muncul.'));return}
  const myUid=window.TLLMultiplayer&&window.TLLMultiplayer.uid;
  ranks.slice(0,40).forEach((r,i)=>{
   const item=el('div','ending-rank');item.append(el('span','ending-position',i===0?'🥇':i===1?'🥈':i===2?'🥉':'#'+(i+1)));
   const who=el('div','ending-player');who.append(el('strong','',r.name+(r.uid===myUid||r.uid==='local'?' (kamu)':'')));
-  who.append(el('small','ending-muted',r.finished?'✓ Quest selesai':('Quest '+r.progress+'/15 · Dalam proses')));
+  who.append(el('small','ending-muted',(r.finished?'✓ Quest selesai':('Quest '+r.progress+'/15 · Dalam proses'))+(r.localPending?' · ⏳ sinkronisasi':'') ));
   item.append(who);item.append(el('strong','ending-score',r.score+' LP'));board.append(item)
  });
  if(online&&local&&!ranks.some(r=>r.uid===myUid)){board.append(el('p','ending-muted','Datamu sedang disinkronkan. Periksa koneksi room jika belum muncul.'))}
@@ -57,6 +71,7 @@ again.onclick=()=>{if(state)show(state)};
 reopen.onclick=()=>show();
 browse.onclick=showBoard;
 window.addEventListener('tll:completed',e=>finish(e.detail||{}));
+window.addEventListener('tll:standing-sync',()=>{if(!panel.classList.contains('hidden'))paint()});
 window.addEventListener('tll:leaderboard',e=>{
  const next=Array.isArray(e.detail)?e.detail:[];
  if(initialStandingsSeen){
