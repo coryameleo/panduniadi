@@ -55,7 +55,7 @@ const zones=[
  {quest:11,name:'Koridor Timur',x:637,y:338,r:55,tip:'Koridor kelas timur'},
  {quest:12,name:'Koridor Barat',x:113,y:366,r:55,tip:'Koridor kelas barat'},
  {quest:13,name:'Taman Tengah',x:525,y:266,r:50,tip:'Taman tengah'},
- {quest:14,name:'Ruang Guru / BK',x:555,y:311,r:43,tip:'Ruang Guru'},
+ {quest:14,name:'Ruang Guru / BK',x:490,y:308,r:51,tip:'Ruang Guru — sisi koridor'},
  {quest:15,name:'Lapangan Tengah',x:365,y:296,r:45,tip:'Lapangan, penutup petualangan'}
 ];
 function draw(){
