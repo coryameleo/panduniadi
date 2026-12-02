@@ -389,9 +389,8 @@ function restoreGame(){
  bondTalked=new Set(Array.isArray(data.bondTalked)?data.bondTalked.filter(x=>x==='Mira'||x==='Bima'):[]);
  needsGuidance=!!data.needsGuidance;visitedStudy=!!data.visitedStudy;
  guardianPassApproved=!!data.guardianPassApproved;
- // Older saves from after the Guardian crossing already legitimately reached Chapter I's next region.
- // Do not strand those players after this patch; new Village saves must earn a Guardian pass.
- if(!guardianPassApproved&&(data.scene==='path'||data.scene==='school'||(typeof data.scene==='string'&&data.scene.startsWith('house-'))||Object.values(data.expansionDone||{}).some(Boolean)||data.schoolUnlocked))guardianPassApproved=true;
+ // Preserve completed school runs. Earlier Path of Light saves must still collect a missing Village Archive.
+ if(!guardianPassApproved&&data.schoolUnlocked)guardianPassApproved=true;
  if(data.houseClues&&typeof data.houseClues==='object')for(const id of Object.keys(houseClues))houseClues[id]=!!data.houseClues[id];
  if(data.huntNotes&&typeof data.huntNotes==='object')for(const id of Object.keys(huntNotes))huntNotes[id]=!!data.huntNotes[id];
  if(data.huntTries&&typeof data.huntTries==='object')for(const id of Object.keys(huntTries))huntTries[id]=Math.max(0,Math.min(20,Number(data.huntTries[id])||0));
@@ -405,6 +404,14 @@ function restoreGame(){
  scene=schoolUnlocked&&data.scene==='school'?'school':data.scene==='interior'?'interior':data.scene==='path'?'path':window.TLLHouseInteriors?.idFromScene(data.scene)?data.scene:'village';
  if(data.houseReturn&&Number.isFinite(data.houseReturn.x)&&Number.isFinite(data.houseReturn.y))houseReturn={x:Math.max(30,Math.min(738,data.houseReturn.x)),y:Math.max(40,Math.min(490,data.houseReturn.y))};
  if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y))player={x:data.player.x,y:data.player.y};
+ // Existing Chapter I saves made before the gate existed may be missing the Archive.
+ // Move only unfinished fantasy players back to Guardian; keep all their earned rewards intact.
+ if(!schoolUnlocked&&(scene==='path'||scene.startsWith('house-'))&&!villageRequirements()){
+  scene='village';player={x:384,y:161};guardianPassApproved=false;
+ } else if(!schoolUnlocked&&scene==='path'&&villageRequirements()&&!data.guardianPassApproved){
+  // Their prior crossing counts as Guardian approval if the mandatory items were already secured.
+  guardianPassApproved=true
+ }
  if(scene==='school'&&!schoolFinished&&hp===0){schoolAttempts++;schoolStep=7;schoolDecisions={};schoolEnding=null;lp=schoolCheckpointLP??lp;schoolRewardTotal=0;hp=5;player={...(window.TLLSchoolWorld?.spawn||{x:404,y:470})}};
  $('#nickname').value=name;
  $('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();
