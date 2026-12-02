@@ -53,22 +53,37 @@ ID.forEach(id=>{canvases[id]=build(id)});
 window.TLLHouseInteriors=Object.freeze({
  ids:ID,
  idFromScene(scene){return typeof scene==='string'&&scene.startsWith('house-')&&ID.includes(scene.slice(6))?scene.slice(6):null},
- draw(ctx,id,found=false){
+ draw(ctx,id,found=false,noteRead=false){
   if(!canvases[id])return;
   ctx.drawImage(canvases[id],0,0);
-  // Three distinct searchable clues, away from furniture and exits.
-  const clues={self:[385,300,'MIRROR'],future:[183,277,'SCROLL'],courage:[586,276,'SPARK'],mystery:[385,300,'ARCHIVE']};
-  const clue=clues[id];if(!clue)return;
-  const [cx,cy,label]=clue;
-  ctx.save();ctx.fillStyle=found?'#d9eab0':'#e2cb7d';
-  ctx.fillRect(cx-13,cy-13,26,26);
-  ctx.fillStyle=id==='future'?'#7bafd1':id==='courage'?'#e49c50':'#a8ddd8';
-  ctx.fillRect(cx-9,cy-9,18,18);
-  ctx.fillStyle='#283e35';ctx.fillRect(cx-34,cy-38,68,18);
-  ctx.fillStyle='#f8edba';ctx.textAlign='center';ctx.font='bold 10px sans-serif';
-  ctx.fillText(found?'FOUND':label,cx,cy-25);
+  ctx.save();
+  // Cover the old immediately-obvious item and its label until uncovered.
+  if(!found){
+   ctx.fillStyle='#52485a';ctx.fillRect(344,165,81,92);
+   ctx.fillStyle='#756882';ctx.fillRect(352,173,65,76);
+   ctx.fillStyle='#afa0bd';ctx.fillRect(367,184,35,52);
+   ctx.fillStyle='#574a61';ctx.fillRect(299,283,170,22);
+   ctx.fillStyle='#f8ebcf';ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+   ctx.fillText('???',384,298);
+  }
+  // Three neutral rune altars: identical size, no item name is disclosed.
+  const stations=[{x:268,y:285,symbol:'☾'},{x:384,y:324,symbol:'✦'},{x:518,y:285,symbol:'❧'}];
+  stations.forEach(p=>{
+   ctx.fillStyle='#574936';ctx.fillRect(p.x-19,p.y-15,38,30);
+   ctx.fillStyle='#c6ab78';ctx.fillRect(p.x-15,p.y-13,30,26);
+   ctx.fillStyle='#4c554d';ctx.fillRect(p.x-11,p.y-10,22,20);
+   ctx.fillStyle='#fff0bd';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText(p.symbol,p.x,p.y+5);
+  });
+  // A small note near the entrance; inspecting it reveals a riddle.
+  ctx.fillStyle='#695b44';ctx.fillRect(259,387,33,25);
+  ctx.fillStyle='#ede0b6';ctx.fillRect(263,390,25,18);
+  ctx.fillStyle='#85734d';ctx.fillRect(267,396,17,2);ctx.fillRect(267,401,12,2);
+  if(noteRead){ctx.fillStyle='#bad8b5';ctx.fillRect(280,389,6,6)}
+  if(found){ctx.fillStyle='#ccefc6';ctx.fillRect(373,158,22,7)}
   ctx.restore()
  },
+ nearNote(x,y){return Math.hypot(x-276,y-396)<66},
+ stationAt(x,y){const stations=[{id:'moon',x:268,y:285},{id:'star',x:384,y:324},{id:'leaf',x:518,y:285}];return stations.find(p=>Math.hypot(x-p.x,y-p.y)<48)?.id||null},
  blocked(x,y){return x<75||x>690||y<108||y>467||
  (x>86&&x<220&&y>135&&y<230)||
  (x>539&&x<675&&y>135&&y<225)||
