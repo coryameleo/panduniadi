@@ -20,6 +20,13 @@ const bondNpcs=[{x:256,y:390,label:'Mira',color:'#bb7895'},{x:494,y:390,label:'B
 let bondTalked=new Set(),bondDone=false,bondWrong=0,needsGuidance=false;
 let expansionDone={self:false,future:false,courage:false},portalAwakened=false;
 let houseClues={self:false,future:false,courage:false,mystery:false},guidanceNeeded=null;
+let huntNotes={self:false,future:false,courage:false,mystery:false},huntTries={self:0,future:0,courage:0,mystery:0};
+const huntRiddles={
+ self:{answer:'moon',riddle:'Aku terlihat saat malam, tetapi tak pernah menuntut semua bintang bersinar sama terang. Carilah tandaku untuk melihat kekuatanmu sendiri.',hint:'Aku melengkung seperti sabit dan muncul di langit malam.',clue:'Cermin Potensi'},
+ future:{answer:'leaf',riddle:'Setiap pilihan tumbuh seperti tunas. Keduanya punya arah, tetapi yang dirawat akan berkembang. Carilah lambang pertumbuhan.',hint:'Pilih tanda yang mengingatkanmu pada tumbuhan.',clue:'Gulungan Peta'},
+ courage:{answer:'star',riddle:'Saat gelap, satu kilau kecil cukup menuntun langkah berikutnya. Carilah lambang cahaya yang tetap bersinar.',hint:'Aku berkelap-kelip dan berbentuk sudut-sudut kecil.',clue:'Percikan Lentera'},
+ mystery:{answer:'moon',riddle:'Arsip malam tersimpan di bawah lambang yang muncul ketika matahari pulang.',hint:'Lambang bulan sabit.',clue:'Arsip Rahasia'}
+};
 const houseMentors={
  self:{name:'Ibu Peri Liora',color:'#c7a4e5',clue:'cermin',hello:'Selamat datang, petualang. Aku Liora, penjaga Cermin Potensi.',search:'Cermin tersimpan di bagian tengah ruangan. Temukan kilauannya lebih dahulu.',found:'Kau menemukannya! Cermin itu tidak menunjukkan siapa yang paling hebat, tetapi siapa yang mau terus bertumbuh.'},
  future:{name:'Penjaga Nara',color:'#83c2c4',clue:'gulungan peta',hello:'Aku Nara, penjaga persimpangan masa depan.',search:'Carilah gulungan peta kecil di sebelah barat ruangan.',found:'Peta ini memperlihatkan bahwa keputusan punya konsekuensi. Kita bisa belajar menimbang pilihan.'},
@@ -37,7 +44,7 @@ function crossNorth(){keys.clear();scene='path';player={...southernArrival};ui()
 function crossSouth(){keys.clear();scene='village';player={...northernArrival};ui()}
 function enterHouse(h){keys.clear();houseReturn={x:h.doorX,y:h.doorY+27};scene='house-'+h.id;player={...houseEntry};ui()}
 function exitHouse(){keys.clear();scene='path';player={...houseReturn};ui()}
-function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
+function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
 function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?expansionStatus():complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
@@ -50,7 +57,7 @@ function sprite(x,y,col,label,highlight=false){ctx.fillStyle='#182d2366';ctx.beg
 const obstacles=[{x:64,y:96,w:156,h:113},{x:527,y:100,w:170,h:120},{x:565,y:343,w:120,h:106},{x:73,y:332,w:122,h:105},{x:264,y:226,w:250,h:90}];
 function blocked(x,y){if(scene.startsWith('house-'))return window.TLLHouseInteriors?window.TLLHouseInteriors.blocked(x,y):true;if(scene==='path')return window.TLLPathWorld?window.TLLPathWorld.blocked(x,y):true;if(scene==='interior'){const furnishings=[{x:105,y:138,w:105,h:70},{x:535,y:138,w:115,h:90},{x:110,y:340,w:94,h:90},{x:570,y:320,w:88,h:92}];return x<72||x>696||y<102||y>476||furnishings.some(o=>x>o.x-10&&x<o.x+o.w+10&&y>o.y-10&&y<o.y+o.h+10)}return x<22||x>746||y<40||y>504||obstacles.some(o=>x>o.x-11&&x<o.x+o.w+11&&y>o.y-12&&y<o.y+o.h+12)}
 function drawInterior(){ctx.fillStyle='#574637';ctx.fillRect(0,0,768,528);ctx.fillStyle='#a47e53';ctx.fillRect(54,84,660,414);for(let y=91;y<489;y+=29){ctx.fillStyle=y%2?'#b98f62':'#b58b5f';ctx.fillRect(60,y,648,3)}ctx.fillStyle='#4e3e35';ctx.fillRect(53,83,661,20);ctx.fillRect(53,84,20,412);ctx.fillRect(697,84,17,412);ctx.fillStyle='#e1c68d';ctx.fillRect(355,475,60,23);ctx.fillStyle='#342d29';ctx.fillRect(367,469,38,28);ctx.fillStyle='#a16e49';ctx.fillRect(105,138,105,70);ctx.fillStyle='#dcc59c';ctx.fillRect(112,145,91,55);ctx.fillStyle='#69472f';ctx.fillRect(535,138,115,90);for(let x=545;x<640;x+=24){ctx.fillStyle='#cfab75';ctx.fillRect(x,149,8,65);ctx.fillStyle='#587764';ctx.fillRect(x+8,149,8,58)}ctx.fillStyle='#6e5137';ctx.fillRect(110,340,94,90);ctx.fillStyle='#b69b72';ctx.fillRect(570,320,88,92);ctx.fillStyle='#dbc9a1';ctx.fillRect(282,174,202,106);ctx.strokeStyle='#785537';ctx.lineWidth=7;ctx.strokeRect(282,174,202,106);ctx.fillStyle='#50402e';ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText('BALAI DESA',384,125);ctx.fillStyle='#fff0a9';ctx.font='13px sans-serif';ctx.fillText('📜 Arsip Desa',157,330);sprite(mayor.x,mayor.y,mayor.color,mayor.label,nearby(mayor.x,mayor.y,78));sprite(player.x,player.y,colors[chosen],name);ctx.fillStyle='#253e35';ctx.fillRect(10,10,146,27);ctx.fillStyle='#ffe7aa';ctx.textAlign='left';ctx.fillText('✦ Balai Desa',20,29);ctx.fillStyle='#fcdda2';ctx.fillText('EXIT ↓',377,512)}
-function draw(){if(scene==='interior'){drawInterior();drawPeers();return}if(scene.startsWith('house-')){const id=window.TLLHouseInteriors?.idFromScene(scene);if(window.TLLHouseInteriors&&id)window.TLLHouseInteriors.draw(ctx,id,!!houseClues[id]);else{ctx.fillStyle='#aa946f';ctx.fillRect(0,0,768,528)}if(id&&houseClues[id]){const m=houseMentors[id];sprite(486,326,m.color,m.name,nearby(486,326,62))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
+function draw(){if(scene==='interior'){drawInterior();drawPeers();return}if(scene.startsWith('house-')){const id=window.TLLHouseInteriors?.idFromScene(scene);if(window.TLLHouseInteriors&&id)window.TLLHouseInteriors.draw(ctx,id,!!houseClues[id],!!huntNotes[id]);else{ctx.fillStyle='#aa946f';ctx.fillRect(0,0,768,528)}if(id&&houseClues[id]){const m=houseMentors[id];sprite(486,326,m.color,m.name,nearby(486,326,62))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
 ctx.fillStyle='#809f64';for(let x=9;x<768;x+=34)for(let y=8;y<528;y+=29){ctx.fillRect(x+(y%3)*3,y,3,5);ctx.fillRect(x+7,y+4,2,4)}
 ctx.fillStyle='#d8c49a';ctx.fillRect(347,42,58,486);ctx.fillRect(35,298,700,52);
 drawHouse(65,116,154,92,'#a56b53');drawHouse(528,120,170,100,'#80679a');drawHouse(566,365,118,84,'#b48c5c');drawHouse(74,350,119,86,'#a7775d');
@@ -181,6 +188,31 @@ function houseMentorTalk(id){
   $('#mentorStart').onclick=({self:questSelf,future:questFuture,courage:questCourage})[id]
  }
 }
+function readHuntNote(id){
+ if(houseClues[id]){houseSearch(id);return}
+ huntNotes[id]=true;ui();
+ const r=huntRiddles[id];
+ modal('<h2>📜 Catatan Tersembunyi</h2><p>Di dekat pintu kamu menemukan sepucuk kertas dengan teka-teki:</p><p><em>“'+escapeHtml(r.riddle)+'”</em></p><p><strong>Player:</strong> "Ada tiga altar dengan simbol berbeda. Aku harus menafsirkan petunjuk ini!"</p><p class="muted">Periksa altar-altar di ruangan dan cari lambang yang cocok. Kalau bingung, kembali baca catatan.</p><button id="noteDone">Aku akan menyelidikinya</button>');
+ $('#noteDone').onclick=close
+}
+function inspectRune(id,rune){
+ if(houseClues[id]){houseSearch(id);return}
+ if(!huntNotes[id]){
+  modal('<h2>🔎 Altar Misterius</h2><p>Simbolnya tampak indah, tetapi kamu belum tahu arti dari ketiga altar ini.</p><p><strong>Player:</strong> "Mungkin ada petunjuk tertulis dekat pintu masuk."</p><button id="runeBack">Cari petunjuk</button>');
+  $('#runeBack').onclick=close;return
+ }
+ const symbols={moon:'bulan sabit',star:'bintang',leaf:'daun'},r=huntRiddles[id];
+ if(rune!==r.answer){
+  huntTries[id]=Math.min(20,huntTries[id]+1);ui();
+  const extra=huntTries[id]>=2?'<p><strong>Petunjuk tambahan:</strong> '+escapeHtml(r.hint)+'</p>':'<p>Perhatikan lagi kalimat teka-teki dan hubungan simbol dengan ceritanya.</p>';
+  modal('<h2>🔒 Belum Terbuka</h2><p>Kamu memeriksa altar bergambar '+escapeHtml(symbols[rune])+', tetapi tidak terjadi apa-apa.</p>'+extra+'<p class="muted">Tidak ada pengurangan LP untuk percobaan eksplorasi. Kamu boleh mencari lagi.</p><button id="runeBack">Coba simbol lain</button>');
+  $('#runeBack').onclick=close;return
+ }
+ houseClues[id]=true;ui();
+ const m=houseMentors[id];
+ modal('<h2>✨ Rahasia Terungkap!</h2><p>Altar '+escapeHtml(symbols[rune])+' membuka penyimpanan rahasia. Kamu menemukan <strong>'+escapeHtml(r.clue)+'</strong>!</p><p>Di sisi kanan ruangan muncul sosok misterius: <strong>'+escapeHtml(m.name)+'</strong>.</p><p><strong>Player:</strong> "Ternyata petunjuknya benar! Sekarang aku harus bicara dengannya."</p><button id="runeDone">Temui penjaganya</button>');
+ $('#runeDone').onclick=close
+}
 function houseSearch(id){
  if(houseClues[id]){modal('<h2>✦ Petunjuk Ditemukan</h2><p>Kamu sudah menemukan '+escapeHtml(houseMentors[id].clue)+'. Sekarang temui '+escapeHtml(houseMentors[id].name)+' untuk melanjutkan.</p><button id="clueClose">Kembali</button>');$('#clueClose').onclick=close;return}
  houseClues[id]=true;ui();
@@ -211,9 +243,11 @@ function questPortal(){
 function interact(){if(open)return;if(scene.startsWith('house-')){
  const id=window.TLLHouseInteriors?.idFromScene(scene);
  if(window.TLLHouseInteriors?.nearExit(player.x,player.y)){exitHouse();return}
- if(id&&window.TLLHouseInteriors?.nearMentor(player.x,player.y)){houseMentorTalk(id);return}
- if(id&&window.TLLHouseInteriors?.findClue(id,player.x,player.y)){houseSearch(id);return}
- modal('<h2>🏠 Cari Petunjuk</h2><p>Jelajahi ruangan untuk menemukan benda bercahaya, lalu ajak penjaga rumah bicara di sisi kanan ruangan. Tekan INTERACT di dekat mereka.</p><p>Untuk keluar, dekati pintu EXIT di bagian selatan.</p><button id="houseHintClose">Lanjut menjelajah</button>');$('#houseHintClose').onclick=close;return
+ if(id&&houseClues[id]&&window.TLLHouseInteriors?.nearMentor(player.x,player.y)){houseMentorTalk(id);return}
+ if(id&&window.TLLHouseInteriors?.nearNote(player.x,player.y)){readHuntNote(id);return}
+ const rune=window.TLLHouseInteriors?.stationAt(player.x,player.y);
+ if(id&&rune){inspectRune(id,rune);return}
+ modal('<h2>🏠 Misteri Tiga Altar</h2><p>Cari catatan kecil dekat pintu masuk. Baca teka-tekinya, lalu periksa salah satu dari tiga altar bersimbol di dalam rumah.</p><p>Setelah menemukan benda tersembunyi, temui penjaga yang muncul di sisi kanan ruangan.</p><button id="houseHintClose">Lanjut menjelajah</button>');$('#houseHintClose').onclick=close;return
  }if(scene==='path'){
  if(window.TLLPathWorld?.portalNear(player.x,player.y)){questPortal();return}
  const h=window.TLLPathWorld?.nearbyHouse(player.x,player.y);
@@ -239,6 +273,9 @@ function restoreGame(){
  bondTalked=new Set(Array.isArray(data.bondTalked)?data.bondTalked.filter(x=>x==='Mira'||x==='Bima'):[]);
  needsGuidance=!!data.needsGuidance;visitedStudy=!!data.visitedStudy;
  if(data.houseClues&&typeof data.houseClues==='object')for(const id of Object.keys(houseClues))houseClues[id]=!!data.houseClues[id];
+ if(data.huntNotes&&typeof data.huntNotes==='object')for(const id of Object.keys(huntNotes))huntNotes[id]=!!data.huntNotes[id];
+ if(data.huntTries&&typeof data.huntTries==='object')for(const id of Object.keys(huntTries))huntTries[id]=Math.max(0,Math.min(20,Number(data.huntTries[id])||0));
+ for(const id of Object.keys(houseClues))if(houseClues[id])huntNotes[id]=true;
  if(typeof data.guidanceNeeded==='string'&&['self','future','courage'].includes(data.guidanceNeeded))guidanceNeeded=data.guidanceNeeded;
  if(data.expansionDone&&typeof data.expansionDone==='object'){for(const id of questHouseOrder)expansionDone[id]=!!data.expansionDone[id]}
  portalAwakened=expansionComplete();
