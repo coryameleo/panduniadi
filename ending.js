@@ -6,7 +6,7 @@ const panel=$('endingScreen'),board=$('endingBoard'),confetti=$('confettiLayer')
  heading=$('endingHeading'),points=$('endingPoints'),title=$('endingTitle'),note=$('endingNote'),
  reopen=$('reopenEnding'),browse=$('leaderboardOpen'),summary=$('leaderboardSummary'),eyebrow=$('endingEyebrow'),
  subtitle=$('endingSubtitle'),award=$('endingAward');
-let state=null,rows=[],displayMode='board',initialStandingsSeen=false,knownCompleted=new Set(),noticeTimeout=null;
+let state=null,rows=[],displayMode='board',initialStandingsSeen=false,knownCompleted=new Set(),noticeTimeout=null,lastBoardSignature='';
 function getLocal(){const g=window.TLLGame;return g&&g.started()?g.getState():null}
 function label(s){return s>=300?'Guardian of Light':s>=200?'Light Keeper':'Brave Explorer'}
 function endingStory(){return state?.endingType&&window.TLLSchoolStory?.endings?.[state.endingType]||null}
@@ -42,6 +42,9 @@ function paint(){
  sync?.syncError?'⚠ Skor lokalmu belum tersimpan di Firebase: '+sync.syncError+' · Periksa koneksi dan Firebase Rules.':
  sync?.standingSynced?'Skor dan progresmu telah dikirim ke room. Siswa offline tetap tercantum.':
  'Skor lokalmu ditampilkan sementara. Sedang menunggu konfirmasi sinkronisasi Firebase.';
+ const nextBoardSignature=JSON.stringify(ranks.map(r=>[r.uid,r.name,r.score,r.progress,r.finished,r.localPending]));
+ if(nextBoardSignature===lastBoardSignature)return;
+ lastBoardSignature=nextBoardSignature;
  board.replaceChildren();
  if(!ranks.length){board.append(el('p','ending-muted','Belum ada peserta. Bergabung ke room agar leaderboard muncul.'));return}
  const myUid=window.TLLMultiplayer&&window.TLLMultiplayer.uid;
