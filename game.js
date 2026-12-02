@@ -19,6 +19,7 @@ const npcs=[{x:366,y:140,label:'Guardian',color:'#f2dfb5'}];
 const mayor={x:385,y:325,label:'Pak Lurah',color:'#c9a16b'};
 const bondNpcs=[{x:256,y:390,label:'Mira',color:'#bb7895'},{x:494,y:390,label:'Bima',color:'#7692ad'}];
 let bondTalked=new Set(),bondDone=false,bondWrong=0,needsGuidance=false;
+let guardianPassApproved=false;
 let expansionDone={self:false,future:false,courage:false},portalAwakened=false;
 let houseClues={self:false,future:false,courage:false,mystery:false},guidanceNeeded=null;
 let huntNotes={self:false,future:false,courage:false,mystery:false},huntTries={self:0,future:0,courage:0,mystery:0};
@@ -41,12 +42,39 @@ function expansionComplete(){return questHouseOrder.every(id=>expansionDone[id])
 function expansionStatus(){return expansionComplete()?'✦ Portal aktif · Temui gerbang di utara':!bondDone?'Selesaikan Quest 03 di desa dahulu':expansionDone.future?'Quest 06 · House of Courage':expansionDone.self?'Quest 05 · House of Future':'Quest 04 · House of Self'}
 function nearby(x,y,range=65){return Math.hypot(player.x-x,player.y-y)<range}
 function moveScene(next){keys.clear();scene=next;player={...(next==='interior'?inside:next==='path'?southernArrival:outside)};$('#questBox').textContent=next==='path'?'Path of Light · Jelajahi rumah dan portal':next==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':'Quest 02: Temui Pak Lurah'}
-function crossNorth(){keys.clear();scene='path';player={...southernArrival};ui()}
+function villageRequirements(){return complete&&bondDone&&visitedStudy}
+function guardianPassCheck(){
+ if(!complete){
+  return {ready:false,detail:'Tanda tangan Pak Lurah belum didapat. Masuklah ke Balai Desa di sebelah barat, temui Pak Lurah, dan selesaikan tantangannya.'}
+ }
+ if(!visitedStudy){
+  return {ready:false,detail:'Arsip Desa belum kamu periksa. Masuk ke Balai Desa dan cari berkas kuno di sisi kiri ruangan. Ambil petunjuk tentang dunia di balik cahaya.'}
+ }
+ if(!bondDone){
+  return {ready:false,detail:'Light Fragment of Friendship belum didapat. Dengarkan cerita Mira dan Bima di selatan desa, lalu bantu mereka berdamai.'}
+ }
+ return {ready:true,detail:'Tanda tangan Pak Lurah, Arsip Desa, dan Fragment of Friendship sudah lengkap. Berjalanlah ke utara melewatiku untuk menuju Path of Light.'}
+}
+function showGuardianPassMessage(){
+ const status=guardianPassCheck();
+ modal('<h2>✦ Guardian · Gerbang Desa</h2><p>'+escapeHtml(status.detail)+'</p><p class="muted">Syarat: '+(complete?'✓':'○')+' Tanda Pak Lurah · '+(visitedStudy?'✓':'○')+' Arsip Desa · '+(bondDone?'✓':'○')+' Fragment of Friendship</p><button id="gateUnderstood">'+(status.ready?'Aku siap melewati Guardian':'Aku akan melengkapinya')+'</button>');
+ $('#gateUnderstood').onclick=close
+}
+function crossNorth(){
+ keys.clear();
+ // Prevent bypassing Guardian via the northern map boundary.
+ if(!villageRequirements()||!guardianPassApproved){
+  player={x:384,y:108};ui();
+  if(!open)showGuardianPassMessage();
+  return
+ }
+ scene='path';player={...southernArrival};ui()
+}
 function crossSouth(){keys.clear();scene='village';player={...northernArrival};ui()}
 function enterHouse(h){keys.clear();houseReturn={x:h.doorX,y:h.doorY+27};scene='house-'+h.id;player={...houseEntry};ui()}
 function exitHouse(){keys.clear();scene='path';player={...houseReturn};ui()}
-function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries,schoolUnlocked,schoolStep,schoolDecisions,schoolRewardTotal,schoolCheckpointLP,schoolFinished,schoolEnding,schoolAttempts};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
-function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene==='school'?' · SMAN 1 Cilegon':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='school'?(schoolFinished?'✓ Semua 15 quest selesai':'Quest '+schoolStep+': '+(window.TLLSchoolStory?.forQuest(schoolStep)?.title||'Jelajahi SMANCIL')):scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?expansionStatus():complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
+function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],guardianPassApproved,needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries,schoolUnlocked,schoolStep,schoolDecisions,schoolRewardTotal,schoolCheckpointLP,schoolFinished,schoolEnding,schoolAttempts};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
+function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene==='school'?' · SMAN 1 Cilegon':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='school'?(schoolFinished?'✓ Semua 15 quest selesai':'Quest '+schoolStep+': '+(window.TLLSchoolStory?.forQuest(schoolStep)?.title||'Jelajahi SMANCIL')):scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?(guardianPassApproved?'✓ Guardian mengizinkan perjalanan ke utara':'Temui Guardian untuk membuka jalan utara'):complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
 $('#closeModal').onclick=close;
@@ -333,7 +361,15 @@ function interact(){if(open)return;if(scene==='school'){schoolInteract();return}
  const h=window.TLLPathWorld?.nearbyHouse(player.x,player.y);
  if(h){enterHouse(h);return}
  modal('<h2>✦ Path of Light</h2><p>Temukan empat rumah di sepanjang jalan atau dekati portal di utara. Ikuti jalan ke selatan untuk kembali ke Village of Light.</p><button id="pathClose">Lanjut menjelajah</button>');$('#pathClose').onclick=close;return
- }if(scene==='village'&&nearby(142,239,54)){moveScene('interior');ui();return}if(scene==='interior'&&nearby(385,462,54)){moveScene('village');ui();return}if(scene==='interior'&&nearby(157,301,80)){modal('<h2>📜 Arsip Desa</h2><p>Catatan lama menyebutkan bahwa cahaya pohon kehidupan pernah menyentuh dunia di luar desa. Ada gambar sebuah bangunan yang tampak seperti... sekolah?</p><button id="ok">Simpan petunjuk</button>');$('#ok').onclick=()=>{if(!visitedStudy){visitedStudy=true;lp+=10;ui()}close()};return}if(scene==='village'){const friend=bondNpcs.find(n=>nearby(n.x,n.y,68));if(friend){bondStart(friend);return}}let npc=scene==='interior'?(nearby(mayor.x,mayor.y,79)?mayor:null):npcs.find(n=>nearby(n.x,n.y,75));if(!npc){modal('<h2>Exploration</h2><p>Dekati pintu, karakter NPC, atau Arsip Desa, lalu tekan <b>INTERACT</b>.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(npc.label==='Guardian'&&bondGuardian())return;if(npc.label==='Guardian'&&questGuidance())return;if(npc.label==='Guardian'){modal('<h2>✦ The Guardian</h2><p>Pohon cahaya sedang meredup. Hanya petualang yang mau memahami diri dan membantu orang lain yang dapat memulihkannya.</p><p>Carilah Pak Lurah di sebelah barat desa. Ia menyimpan tanda pertama untuk perjalananmu.</p><button id="accept">Accept Quest</button>');$('#accept').onclick=()=>{if(stage===0)stage=1;ui();close()};return}if(stage===0){modal('<h2>Pak Lurah</h2><p>Temui The Guardian terlebih dahulu, petualang.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(complete){modal('<h2>Pak Lurah</h2><p>Terima kasih! Tanda tanganku sudah menjadi bagian dari lentera cahayamu.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}ask(0)}
+ }if(scene==='village'&&nearby(142,239,54)){moveScene('interior');ui();return}if(scene==='interior'&&nearby(385,462,54)){moveScene('village');ui();return}if(scene==='interior'&&nearby(157,301,80)){modal('<h2>📜 Arsip Desa</h2><p>Catatan lama menyebutkan bahwa cahaya pohon kehidupan pernah menyentuh dunia di luar desa. Ada gambar sebuah bangunan yang tampak seperti... sekolah? Arsip ini adalah petunjuk wajib sebelum Guardian mengizinkanmu pergi ke utara.</p><button id="ok">Simpan petunjuk</button>');$('#ok').onclick=()=>{if(!visitedStudy){visitedStudy=true;lp+=10;ui()}close()};return}if(scene==='village'){const friend=bondNpcs.find(n=>nearby(n.x,n.y,68));if(friend){bondStart(friend);return}}let npc=scene==='interior'?(nearby(mayor.x,mayor.y,79)?mayor:null):npcs.find(n=>nearby(n.x,n.y,75));if(!npc){modal('<h2>Exploration</h2><p>Dekati pintu, karakter NPC, atau Arsip Desa, lalu tekan <b>INTERACT</b>.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(npc.label==='Guardian'&&bondGuardian())return;if(npc.label==='Guardian'&&questGuidance())return;
+if(npc.label==='Guardian'){
+ if(stage===0){modal('<h2>✦ The Guardian</h2><p>Guardian: "Pohon cahaya sedang meredup. Hanya petualang yang mau memahami diri dan membantu orang lain yang dapat memulihkannya."</p><p>"Mulailah dengan menemui Pak Lurah di Balai Desa di barat. Di sana juga ada Arsip Desa yang harus kamu temukan."</p><button id="accept">Terima Quest</button>');$('#accept').onclick=()=>{stage=1;ui();close()};return}
+ const status=guardianPassCheck();
+ if(!status.ready){showGuardianPassMessage();return}
+ guardianPassApproved=true;ui();
+ modal('<h2>✨ Guardian · Jalan Terbuka!</h2><p>Guardian: "Kerja bagus, '+escapeHtml(name)+'! Kamu telah mengumpulkan tanda Pak Lurah, Arsip Desa, dan Fragment of Friendship."</p><p>"Kini tak ada lagi yang menghalangimu. <strong>Berjalanlah ke utara, lewati aku, dan ikuti jalan menuju Path of Light.</strong> Di sana tiga rumah menunggumu."</p><button id="guardianGoNorth">Aku akan melanjutkan perjalanan!</button>');
+ $('#guardianGoNorth').onclick=close;return
+}if(stage===0){modal('<h2>Pak Lurah</h2><p>Temui The Guardian terlebih dahulu, petualang.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}if(complete){modal('<h2>Pak Lurah</h2><p>Terima kasih! Tanda tanganku sudah menjadi bagian dari lentera cahayamu.</p><button id="ok">OK</button>');$('#ok').onclick=close;return}ask(0)}
 function ask(i){stage=2;ui();const o=questions[i];let h='<h2>✦ Village Permit</h2><p class="muted">Pak Lurah · Soal '+(i+1)+'/'+questions.length+'</p><p>'+escapeHtml(o.q)+'</p>';o.a.forEach((a,j)=>{h+='<button class="choice" data-answer="'+j+'">'+String.fromCharCode(65+j)+'. '+escapeHtml(a)+'</button>'});modal(h);document.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>evaluate(i,Number(b.dataset.answer)))}
 function evaluate(i,choice){const q=questions[i],right=choice===q.correct;answers.push({question:q.q,selected:choice,correct:right});if(right)lp+=50;else{hp=Math.max(0,hp-1);failed++;lp=Math.max(0,lp-10)}ui();const out='<h2 class="'+(right?'success':'danger')+'">'+(right?'✓ Jawaban tepat!':'♥ Nyawa berkurang & −10 LP (minimum 0)!')+'</h2><p>'+escapeHtml(q.explain)+'</p>'+(!right?'<p>Kesalahan ini dicatat untuk refleksi, bukan untuk mempermalukanmu.</p>':'')+'<button id="next">Lanjut</button>';modal(out);$('#next').onclick=()=>{if(hp===0){recovery(i+1);return}if(i+1<questions.length)ask(i+1);else finish()}}
 function recovery(next){challenge=true;modal('<h2>✦ Recovery Quest</h2><p>Nyawamu habis. Guardian memberimu kesempatan untuk bangkit: pilih tindakan yang mencerminkan growth mindset.</p><button class="choice" id="recYes">Aku akan belajar dari kesalahan dan mencoba lagi.</button><button class="choice" id="recNo">Aku harus selalu sempurna.</button>');$('#recYes').onclick=()=>{hp=3;challenge=false;ui();if(next<questions.length)ask(next);else finish()};$('#recNo').onclick=()=>{modal('<h2>Think Again</h2><p>Kesalahan adalah bagian dari proses belajar.</p><button id="retryRecovery">Coba lagi</button>');$('#retryRecovery').onclick=()=>recovery(next)}}
@@ -352,6 +388,9 @@ function restoreGame(){
  complete=!!data.complete;bondDone=!!data.bondDone;bondWrong=Number(data.bondWrong)||0;
  bondTalked=new Set(Array.isArray(data.bondTalked)?data.bondTalked.filter(x=>x==='Mira'||x==='Bima'):[]);
  needsGuidance=!!data.needsGuidance;visitedStudy=!!data.visitedStudy;
+ guardianPassApproved=!!data.guardianPassApproved;
+ // Preserve completed school runs. Earlier Path of Light saves must still collect a missing Village Archive.
+ if(!guardianPassApproved&&data.schoolUnlocked)guardianPassApproved=true;
  if(data.houseClues&&typeof data.houseClues==='object')for(const id of Object.keys(houseClues))houseClues[id]=!!data.houseClues[id];
  if(data.huntNotes&&typeof data.huntNotes==='object')for(const id of Object.keys(huntNotes))huntNotes[id]=!!data.huntNotes[id];
  if(data.huntTries&&typeof data.huntTries==='object')for(const id of Object.keys(huntTries))huntTries[id]=Math.max(0,Math.min(20,Number(data.huntTries[id])||0));
@@ -365,6 +404,14 @@ function restoreGame(){
  scene=schoolUnlocked&&data.scene==='school'?'school':data.scene==='interior'?'interior':data.scene==='path'?'path':window.TLLHouseInteriors?.idFromScene(data.scene)?data.scene:'village';
  if(data.houseReturn&&Number.isFinite(data.houseReturn.x)&&Number.isFinite(data.houseReturn.y))houseReturn={x:Math.max(30,Math.min(738,data.houseReturn.x)),y:Math.max(40,Math.min(490,data.houseReturn.y))};
  if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y))player={x:data.player.x,y:data.player.y};
+ // Existing Chapter I saves made before the gate existed may be missing the Archive.
+ // Move only unfinished fantasy players back to Guardian; keep all their earned rewards intact.
+ if(!schoolUnlocked&&(scene==='path'||scene.startsWith('house-'))&&!villageRequirements()){
+  scene='village';player={x:384,y:161};guardianPassApproved=false;
+ } else if(!schoolUnlocked&&scene==='path'&&villageRequirements()&&!data.guardianPassApproved){
+  // Their prior crossing counts as Guardian approval if the mandatory items were already secured.
+  guardianPassApproved=true
+ }
  if(scene==='school'&&!schoolFinished&&hp===0){schoolAttempts++;schoolStep=7;schoolDecisions={};schoolEnding=null;lp=schoolCheckpointLP??lp;schoolRewardTotal=0;hp=5;player={...(window.TLLSchoolWorld?.spawn||{x:404,y:470})}};
  $('#nickname').value=name;
  $('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();
