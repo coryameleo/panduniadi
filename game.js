@@ -181,11 +181,11 @@ function houseMentorTalk(id){
  if(questGate(id))return;
  if(guidanceNeeded===id){modal('<h2>🧚 '+escapeHtml(m.name)+'</h2><p>"Temuilah Guardian di Village of Light untuk meminta petunjuk. Setelah itu, kembalilah kepadaku."</p><button id="mentorClose">Aku akan ke Guardian</button>');$('#mentorClose').onclick=close;return}
  if(!houseClues[id]){
-  modal('<h2>✦ '+escapeHtml(m.name)+'</h2><p><strong>'+escapeHtml(m.name)+':</strong> "'+escapeHtml(m.hello)+'"</p><p>"'+escapeHtml(m.search)+'"</p><p><strong>Player:</strong> "Baik! Aku akan mencari '+escapeHtml(m.clue)+' dulu."</p><button id="mentorClose">Mulai mencari</button>');$('#mentorClose').onclick=close;return
+  modal('<h2>✦ '+escapeHtml(m.name)+'</h2><p><strong>'+escapeHtml(m.name)+':</strong> "'+escapeHtml(m.hello)+'"</p><p>"'+escapeHtml(m.search)+'"</p><p><strong>'+escapeHtml(name)+':</strong> "Baik! Aku akan mencari '+escapeHtml(m.clue)+' dulu."</p><button id="mentorClose">Mulai mencari</button>');$('#mentorClose').onclick=close;return
  }
- modal('<h2>✦ '+escapeHtml(m.name)+'</h2><p><strong>Player:</strong> "Aku menemukan '+escapeHtml(m.clue)+' yang kau maksud!"</p><p><strong>'+escapeHtml(m.name)+':</strong> "'+escapeHtml(m.found)+'"</p><button id="mentorNext">Dengarkan penjelasannya</button>');
+ modal('<h2>✦ '+escapeHtml(m.name)+'</h2><p><strong>'+escapeHtml(name)+':</strong> "Aku menemukan '+escapeHtml(m.clue)+' yang kau maksud!"</p><p><strong>'+escapeHtml(m.name)+':</strong> "'+escapeHtml(m.found)+'"</p><button id="mentorNext">Dengarkan penjelasannya</button>');
  $('#mentorNext').onclick=()=>{
-  modal('<h2>✦ '+escapeHtml(m.name)+'</h2><p><strong>Player:</strong> "Apa yang harus kulakukan sekarang?"</p><p><strong>'+escapeHtml(m.name)+':</strong> "Pahami pesan di balik penemuanmu. Lalu jawab tantangan ini. Jika keliru, jangan khawatir—Guardian akan membantumu."</p><button id="mentorStart">Aku siap menerima tantangan!</button>');
+  modal('<h2>✦ '+escapeHtml(m.name)+'</h2><p><strong>'+escapeHtml(name)+':</strong> "Apa yang harus kulakukan sekarang?"</p><p><strong>'+escapeHtml(m.name)+':</strong> "Pahami pesan di balik penemuanmu. Lalu jawab tantangan ini. Jika keliru, jangan khawatir—Guardian akan membantumu."</p><button id="mentorStart">Aku siap menerima tantangan!</button>');
   $('#mentorStart').onclick=({self:questSelf,future:questFuture,courage:questCourage})[id]
  }
 }
@@ -193,13 +193,13 @@ function readHuntNote(id){
  if(houseClues[id]){houseSearch(id);return}
  huntNotes[id]=true;ui();
  const r=huntRiddles[id];
- modal('<h2>📜 Catatan Tersembunyi</h2><p>Di dekat pintu kamu menemukan sepucuk kertas dengan teka-teki:</p><p><em>“'+escapeHtml(r.riddle)+'”</em></p><p><strong>Player:</strong> "Ada tiga altar dengan simbol berbeda. Aku harus menafsirkan petunjuk ini!"</p><p class="muted">Periksa altar-altar di ruangan dan cari lambang yang cocok. Kalau bingung, kembali baca catatan.</p><button id="noteDone">Aku akan menyelidikinya</button>');
+ modal('<h2>📜 Catatan Tersembunyi</h2><p>Di dekat pintu kamu menemukan sepucuk kertas dengan teka-teki:</p><p><em>“'+escapeHtml(r.riddle)+'”</em></p><p><strong>'+escapeHtml(name)+':</strong> "Ada tiga altar dengan simbol berbeda. Aku harus menafsirkan petunjuk ini!"</p><p class="muted">Periksa altar-altar di ruangan dan cari lambang yang cocok. Kalau bingung, kembali baca catatan.</p><button id="noteDone">Aku akan menyelidikinya</button>');
  $('#noteDone').onclick=close
 }
 function inspectRune(id,rune){
  if(houseClues[id]){houseSearch(id);return}
  if(!huntNotes[id]){
-  modal('<h2>🔎 Altar Misterius</h2><p>Simbolnya tampak indah, tetapi kamu belum tahu arti dari ketiga altar ini.</p><p><strong>Player:</strong> "Mungkin ada petunjuk tertulis dekat pintu masuk."</p><button id="runeBack">Cari petunjuk</button>');
+  modal('<h2>🔎 Altar Misterius</h2><p>Simbolnya tampak indah, tetapi kamu belum tahu arti dari ketiga altar ini.</p><p><strong>'+escapeHtml(name)+':</strong> "Mungkin ada petunjuk tertulis dekat pintu masuk."</p><button id="runeBack">Cari petunjuk</button>');
   $('#runeBack').onclick=close;return
  }
  const symbols={moon:'bulan sabit',star:'bintang',leaf:'daun'},r=huntRiddles[id];
@@ -211,14 +211,14 @@ function inspectRune(id,rune){
  }
  houseClues[id]=true;ui();
  const m=houseMentors[id];
- modal('<h2>✨ Rahasia Terungkap!</h2><p>Altar '+escapeHtml(symbols[rune])+' membuka penyimpanan rahasia. Kamu menemukan <strong>'+escapeHtml(r.clue)+'</strong>!</p><p>Di sisi kanan ruangan muncul sosok misterius: <strong>'+escapeHtml(m.name)+'</strong>.</p><p><strong>Player:</strong> "Ternyata petunjuknya benar! Sekarang aku harus bicara dengannya."</p><button id="runeDone">Temui penjaganya</button>');
+ modal('<h2>✨ Rahasia Terungkap!</h2><p>Altar '+escapeHtml(symbols[rune])+' membuka penyimpanan rahasia. Kamu menemukan <strong>'+escapeHtml(r.clue)+'</strong>!</p><p>Di sisi kanan ruangan muncul sosok misterius: <strong>'+escapeHtml(m.name)+'</strong>.</p><p><strong>'+escapeHtml(name)+':</strong> "Ternyata petunjuknya benar! Sekarang aku harus bicara dengannya."</p><button id="runeDone">Temui penjaganya</button>');
  $('#runeDone').onclick=close
 }
 function houseSearch(id){
  if(houseClues[id]){modal('<h2>✦ Petunjuk Ditemukan</h2><p>Kamu sudah menemukan '+escapeHtml(houseMentors[id].clue)+'. Sekarang temui '+escapeHtml(houseMentors[id].name)+' untuk melanjutkan.</p><button id="clueClose">Kembali</button>');$('#clueClose').onclick=close;return}
  houseClues[id]=true;ui();
  const m=houseMentors[id];
- modal('<h2>✨ '+escapeHtml(m.clue)+' Ditemukan!</h2><p>Di antara perabot, kamu menemukan '+escapeHtml(m.clue)+' yang bercahaya. Sesosok penjaga muncul di sisi kanan ruangan.</p><p><strong>Player:</strong> "Wah! Siapa itu? Sepertinya aku harus bicara dengannya!"</p><p>Sekarang temui '+escapeHtml(m.name)+' di bagian kanan ruangan.</p><button id="clueClose">Temui penjaganya</button>');
+ modal('<h2>✨ '+escapeHtml(m.clue)+' Ditemukan!</h2><p>Di antara perabot, kamu menemukan '+escapeHtml(m.clue)+' yang bercahaya. Sesosok penjaga muncul di sisi kanan ruangan.</p><p><strong>'+escapeHtml(name)+':</strong> "Wah! Siapa itu? Sepertinya aku harus bicara dengannya!"</p><p>Sekarang temui '+escapeHtml(m.name)+' di bagian kanan ruangan.</p><button id="clueClose">Temui penjaganya</button>');
  $('#clueClose').onclick=close
 }
 function questHouse(h){
