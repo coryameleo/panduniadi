@@ -14,6 +14,7 @@ const northernArrival={x:384,y:83},southernArrival={x:384,y:464};
 const houseEntry={x:384,y:446};
 let houseReturn={x:384,y:464};
 let name='',player={x:375,y:410},hp=5,lp=0,stage=0,complete=false,answers=[],failed=0,challenge=false,open=false,keys=new Set(),last=0,muted=true;
+let schoolUnlocked=false,schoolStep=7,schoolDecisions={},schoolRewardTotal=0,schoolCheckpointLP=null,schoolFinished=false,schoolEnding=null,schoolAttempts=0;
 const npcs=[{x:366,y:140,label:'Guardian',color:'#f2dfb5'}];
 const mayor={x:385,y:325,label:'Pak Lurah',color:'#c9a16b'};
 const bondNpcs=[{x:256,y:390,label:'Mira',color:'#bb7895'},{x:494,y:390,label:'Bima',color:'#7692ad'}];
@@ -35,7 +36,7 @@ const houseMentors={
 };
 const questHouseOrder=['self','future','courage'];
 const questNames={self:'Quest 04 · The Mirror of Self',future:'Quest 05 · Crossroads of Choices',courage:'Quest 06 · The Courage Trial'};
-function progressNumber(){return !bondDone?(complete?2:stage>0?1:0):expansionDone.courage?6:expansionDone.future?5:expansionDone.self?4:3}
+function progressNumber(){if(schoolFinished)return 15;if(schoolUnlocked)return Math.max(6,schoolStep-1);return !bondDone?(complete?2:stage>0?1:0):expansionDone.courage?6:expansionDone.future?5:expansionDone.self?4:3}
 function expansionComplete(){return questHouseOrder.every(id=>expansionDone[id])}
 function expansionStatus(){return expansionComplete()?'✦ Portal aktif · Temui gerbang di utara':!bondDone?'Selesaikan Quest 03 di desa dahulu':expansionDone.future?'Quest 06 · House of Courage':expansionDone.self?'Quest 05 · House of Future':'Quest 04 · House of Self'}
 function nearby(x,y,range=65){return Math.hypot(player.x-x,player.y-y)<range}
@@ -44,8 +45,8 @@ function crossNorth(){keys.clear();scene='path';player={...southernArrival};ui()
 function crossSouth(){keys.clear();scene='village';player={...northernArrival};ui()}
 function enterHouse(h){keys.clear();houseReturn={x:h.doorX,y:h.doorY+27};scene='house-'+h.id;player={...houseEntry};ui()}
 function exitHouse(){keys.clear();scene='path';player={...houseReturn};ui()}
-function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
-function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?expansionStatus():complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
+function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries,schoolUnlocked,schoolStep,schoolDecisions,schoolRewardTotal,schoolCheckpointLP,schoolFinished,schoolEnding,schoolAttempts};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
+function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene==='school'?' · SMAN 1 Cilegon':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='school'?(schoolFinished?'✓ Semua 15 quest selesai':'Quest '+schoolStep+': '+(window.TLLSchoolStory?.forQuest(schoolStep)?.title||'Jelajahi SMANCIL')):scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?expansionStatus():complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
 $('#closeModal').onclick=close;
@@ -55,9 +56,9 @@ function drawHouse(x,y,w,h,roof){ctx.fillStyle='#ceb58d';ctx.fillRect(x,y+20,w,h
 function tree(x,y,s=1){ctx.fillStyle='#59482f';ctx.fillRect(x-6*s,y,12*s,27*s);ctx.fillStyle='#3c704e';ctx.beginPath();ctx.arc(x,y-12*s,22*s,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6b975e';ctx.beginPath();ctx.arc(x-9*s,y-19*s,12*s,0,Math.PI*2);ctx.fill()}
 function sprite(x,y,col,label,highlight=false){ctx.fillStyle='#182d2366';ctx.beginPath();ctx.ellipse(x,y+13,14,5,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=col;ctx.fillRect(x-10,y-4,20,20);ctx.fillStyle='#e5b98f';ctx.fillRect(x-8,y-17,16,15);ctx.fillStyle='#47372e';ctx.fillRect(x-9,y-19,18,5);ctx.fillStyle='#253e35';let w=Math.max(52,label.length*8+14);ctx.fillRect(x-w/2,y-43,w,19);ctx.fillStyle='#fff3cf';ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(label,x,y-29);if(highlight){ctx.strokeStyle='#efcf71';ctx.lineWidth=3;ctx.strokeRect(x-15,y-22,30,41)}}
 const obstacles=[{x:64,y:96,w:156,h:113},{x:527,y:100,w:170,h:120},{x:565,y:343,w:120,h:106},{x:73,y:332,w:122,h:105},{x:264,y:226,w:250,h:90}];
-function blocked(x,y){if(scene.startsWith('house-'))return window.TLLHouseInteriors?window.TLLHouseInteriors.blocked(x,y):true;if(scene==='path')return window.TLLPathWorld?window.TLLPathWorld.blocked(x,y):true;if(scene==='interior'){const furnishings=[{x:105,y:138,w:105,h:70},{x:535,y:138,w:115,h:90},{x:110,y:340,w:94,h:90},{x:570,y:320,w:88,h:92}];return x<72||x>696||y<102||y>476||furnishings.some(o=>x>o.x-10&&x<o.x+o.w+10&&y>o.y-10&&y<o.y+o.h+10)}return x<22||x>746||y<40||y>504||obstacles.some(o=>x>o.x-11&&x<o.x+o.w+11&&y>o.y-12&&y<o.y+o.h+12)}
+function blocked(x,y){if(scene==='school')return window.TLLSchoolWorld?window.TLLSchoolWorld.blocked(x,y):true;if(scene.startsWith('house-'))return window.TLLHouseInteriors?window.TLLHouseInteriors.blocked(x,y):true;if(scene==='path')return window.TLLPathWorld?window.TLLPathWorld.blocked(x,y):true;if(scene==='interior'){const furnishings=[{x:105,y:138,w:105,h:70},{x:535,y:138,w:115,h:90},{x:110,y:340,w:94,h:90},{x:570,y:320,w:88,h:92}];return x<72||x>696||y<102||y>476||furnishings.some(o=>x>o.x-10&&x<o.x+o.w+10&&y>o.y-10&&y<o.y+o.h+10)}return x<22||x>746||y<40||y>504||obstacles.some(o=>x>o.x-11&&x<o.x+o.w+11&&y>o.y-12&&y<o.y+o.h+12)}
 function drawInterior(){ctx.fillStyle='#574637';ctx.fillRect(0,0,768,528);ctx.fillStyle='#a47e53';ctx.fillRect(54,84,660,414);for(let y=91;y<489;y+=29){ctx.fillStyle=y%2?'#b98f62':'#b58b5f';ctx.fillRect(60,y,648,3)}ctx.fillStyle='#4e3e35';ctx.fillRect(53,83,661,20);ctx.fillRect(53,84,20,412);ctx.fillRect(697,84,17,412);ctx.fillStyle='#e1c68d';ctx.fillRect(355,475,60,23);ctx.fillStyle='#342d29';ctx.fillRect(367,469,38,28);ctx.fillStyle='#a16e49';ctx.fillRect(105,138,105,70);ctx.fillStyle='#dcc59c';ctx.fillRect(112,145,91,55);ctx.fillStyle='#69472f';ctx.fillRect(535,138,115,90);for(let x=545;x<640;x+=24){ctx.fillStyle='#cfab75';ctx.fillRect(x,149,8,65);ctx.fillStyle='#587764';ctx.fillRect(x+8,149,8,58)}ctx.fillStyle='#6e5137';ctx.fillRect(110,340,94,90);ctx.fillStyle='#b69b72';ctx.fillRect(570,320,88,92);ctx.fillStyle='#dbc9a1';ctx.fillRect(282,174,202,106);ctx.strokeStyle='#785537';ctx.lineWidth=7;ctx.strokeRect(282,174,202,106);ctx.fillStyle='#50402e';ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText('BALAI DESA',384,125);ctx.fillStyle='#fff0a9';ctx.font='13px sans-serif';ctx.fillText('📜 Arsip Desa',157,330);sprite(mayor.x,mayor.y,mayor.color,mayor.label,nearby(mayor.x,mayor.y,78));sprite(player.x,player.y,colors[chosen],name);ctx.fillStyle='#253e35';ctx.fillRect(10,10,146,27);ctx.fillStyle='#ffe7aa';ctx.textAlign='left';ctx.fillText('✦ Balai Desa',20,29);ctx.fillStyle='#fcdda2';ctx.fillText('EXIT ↓',377,512)}
-function draw(){if(scene==='interior'){drawInterior();drawPeers();return}if(scene.startsWith('house-')){const id=window.TLLHouseInteriors?.idFromScene(scene);if(window.TLLHouseInteriors&&id)window.TLLHouseInteriors.draw(ctx,id,!!houseClues[id],!!huntNotes[id]);else{ctx.fillStyle='#aa946f';ctx.fillRect(0,0,768,528)}if(id&&houseClues[id]){const m=houseMentors[id];sprite(486,326,m.color,m.name,nearby(486,326,62))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
+function draw(){if(scene==='school'){if(window.TLLSchoolWorld)window.TLLSchoolWorld.draw(ctx,schoolStep);else{ctx.fillStyle='#a8be8b';ctx.fillRect(0,0,768,528)}const active=window.TLLSchoolStory?.forQuest(schoolStep),spot=window.TLLSchoolWorld?.target(schoolStep);if(active&&spot){sprite(spot.x,spot.y,'#d7b37e',active.speaker,nearby(spot.x,spot.y,spot.r))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='interior'){drawInterior();drawPeers();return}if(scene.startsWith('house-')){const id=window.TLLHouseInteriors?.idFromScene(scene);if(window.TLLHouseInteriors&&id)window.TLLHouseInteriors.draw(ctx,id,!!houseClues[id],!!huntNotes[id]);else{ctx.fillStyle='#aa946f';ctx.fillRect(0,0,768,528)}if(id&&houseClues[id]){const m=houseMentors[id];sprite(486,326,m.color,m.name,nearby(486,326,62))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
 ctx.fillStyle='#809f64';for(let x=9;x<768;x+=34)for(let y=8;y<528;y+=29){ctx.fillRect(x+(y%3)*3,y,3,5);ctx.fillRect(x+7,y+4,2,4)}
 ctx.fillStyle='#d8c49a';ctx.fillRect(347,42,58,486);ctx.fillRect(35,298,700,52);
 drawHouse(65,116,154,92,'#a56b53');drawHouse(528,120,170,100,'#80679a');drawHouse(566,365,118,84,'#b48c5c');drawHouse(74,350,119,86,'#a7775d');
@@ -69,7 +70,7 @@ npcs.forEach(n=>sprite(n.x,n.y,n.color,n.label,Math.hypot(player.x-n.x,player.y-
 sprite(player.x,player.y,colors[chosen],name);drawPeers();
 ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28)}
 function drawPeers(){const peers=window.TLLMultiplayer?.peers||[];peers.filter(p=>p.scene===scene).forEach(p=>sprite(p.x,p.y,colors[p.avatar]||colors[0],p.name));}
-window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:false,lp,progress:progressNumber()})};
+window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:schoolFinished,lp,progress:progressNumber()})};
 let lastPersist=0;
 function frame(t){if(!$('#game').classList.contains('hidden')){if(t-lastPersist>2500){lastPersist=t;persist()}let dt=Math.min((t-last)/16.67||1,2);last=t;if(!open){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0),len=Math.hypot(dx,dy)||1,spd=2.6*dt;let nx=player.x+dx/len*spd,ny=player.y+dy/len*spd;if(!blocked(nx,player.y))player.x=nx;if(!blocked(player.x,ny))player.y=ny;if(scene==='village'&&player.y<=50&&player.x>=348&&player.x<=408)crossNorth();else if(scene==='path'&&player.y>=490&&player.x>=350&&player.x<=418)crossSouth()}draw();requestAnimationFrame(frame)}}
 
@@ -230,17 +231,96 @@ function questHouse(h){
  if(questGate(h.id))return;
  ({self:questSelf,future:questFuture,courage:questCourage})[h.id]()
 }
+function schoolEnter(fromCheckpoint=false){
+ if(!schoolUnlocked&&!expansionComplete()){questPortal();return}
+ if(!schoolUnlocked||schoolCheckpointLP===null)schoolCheckpointLP=lp;
+ schoolUnlocked=true;scene='school';keys.clear();
+ player={...(window.TLLSchoolWorld?.spawn||{x:404,y:470})};
+ ui();
+ const greeting=fromCheckpoint
+  ?'<h2>✨ SMANCIL CHECKPOINT</h2><p>Kamu kembali ke portal SMANCIL. <strong>Quest 01–06 tidak perlu diulang.</strong> Coba lagi Chapter II dengan lima nyawa baru.</p>'
+  :'<h2>🏫 WELCOME TO SMAN 1 CILEGON!</h2><p><strong>Selamat datang di SMAN 1 Cilegon, '+escapeHtml(name)+'!</strong></p><p>Ya, ini sekolahmu sendiri! Cahaya portal membawamu pulang, tetapi petualanganmu justru berlanjut di sini.</p><p>Jelajahi gerbang, lapangan, kelas, kantin, perpustakaan, taman, dan Ruang Guru tempat Pak Pandu memberikan layanan BK.</p>';
+ modal(greeting+'<p class="muted">Checkpoint permanen terbuka. Jika kelak kehabisan nyawa di Chapter II, kamu akan mengulang quest sekolah langsung dari portal, tanpa mengulang petualangan desa fantasi.</p><button id="schoolWelcome">Mulai Chapter II</button>');
+ $('#schoolWelcome').onclick=close;
+}
+function schoolRestart(){
+ schoolAttempts++;schoolStep=7;schoolDecisions={};schoolFinished=false;schoolEnding=null;
+ lp=Math.max(0,schoolCheckpointLP??lp);schoolRewardTotal=0;
+ hp=5;schoolEnter(true)
+}
+function schoolReward(q){
+ if(schoolFinished)return;
+ const score=Math.max(0,Number(q.reward)||0);lp+=score;schoolRewardTotal+=score;
+ schoolStep=q.n+1;
+ ui();
+ const next=window.TLLSchoolStory?.forQuest(schoolStep);
+ modal('<h2>✨ Quest '+q.n+' Complete!</h2><p><b>+'+score+' LP</b> · '+(next?'Quest berikutnya: '+escapeHtml(next.title)+' di '+escapeHtml(next.place):'Perjalanan menuju akhir telah selesai.')+'</p><button id="schoolNext">Lanjutkan perjalanan</button>');
+ $('#schoolNext').onclick=close
+}
+function schoolEndingShow(){
+ if(schoolFinished){window.TLLEnding?.show({name,lp,endingType:schoolEnding});return}
+ const story=window.TLLSchoolStory;schoolEnding=story.chooseEnding(schoolDecisions);
+ schoolFinished=true;const ep=story.endings[schoolEnding];
+ const reward=100;lp+=reward;schoolRewardTotal+=reward;schoolStep=16;ui();
+ window.dispatchEvent(new CustomEvent('tll:completed',{detail:{name,lp,endingType:schoolEnding}}));
+ modal('<h2>🌟 '+escapeHtml(ep.title)+'</h2><p><strong>'+escapeHtml(ep.subtitle)+'</strong></p><p>'+escapeHtml(ep.story)+'</p><p>Ketiga pilihan pentingmu dalam Quest 08, 11, dan 14 membentuk akhir cerita ini. Setiap ending berbeda, tetapi semuanya menunjukkan cara positif untuk bertumbuh.</p><p><b>+100 LP · 15/15 quest selesai!</b></p><button id="schoolShowEnding">Lihat ending dan leaderboard</button>');
+ $('#schoolShowEnding').onclick=()=>{close();window.TLLEnding?.show({name,lp,endingType:schoolEnding})}
+}
+function schoolChallenge(q){
+ const make=()=>{let body='<h2>✦ Quest '+q.n+' · '+escapeHtml(q.title)+'</h2><p class="muted">'+escapeHtml(q.place)+(q.topic?' · '+escapeHtml(q.topic):'')+'</p><p>'+escapeHtml(q.scene)+'</p><p><strong>'+escapeHtml(q.speaker)+':</strong> '+escapeHtml(q.dialog)+'</p>';
+ if(q.kind==='final'){modal(body+'<button id="schoolFinal">Temukan akhir ceritamu</button>');$('#schoolFinal').onclick=schoolEndingShow;return}
+ if(q.kind==='intro'){modal(body+'<p><strong>'+escapeHtml(name)+':</strong> '+escapeHtml(q.reply)+'</p><button id="schoolBeginQuest">Mulai menjelajah</button>');$('#schoolBeginQuest').onclick=()=>schoolReward(q);return}
+ q.choices.forEach((option,i)=>{const label=typeof option==='string'?option:option.text;body+='<button class="choice" data-school-choice="'+i+'">'+escapeHtml(label)+'</button>'});
+ modal(body);
+ document.querySelectorAll('[data-school-choice]').forEach(b=>b.onclick=()=>{
+  const i=Number(b.dataset.schoolChoice);
+  if(q.kind==='branch'){
+   const choice=q.choices[i];schoolDecisions[q.n]=choice.type;ui();
+   modal('<h2>✦ Jejak Pilihanmu</h2><p>'+escapeHtml(choice.response)+'</p><p>Keputusan ini akan memengaruhi cerita di Quest 15. Tidak ada label kepribadian atau nilai benar/salah untuk pilihan ini.</p><button id="schoolBranchContinue">Lanjutkan</button>');
+   $('#schoolBranchContinue').onclick=()=>schoolReward(q);return
+  }
+  const correct=i===q.correct;
+  answers.push({question:q.topic+': '+q.dialog,selected:i,correct,chapter:'SMANCIL'});
+  if(correct){
+   modal('<h2>✓ Tindakan yang Tepat</h2><p>'+escapeHtml(q.hint)+'</p><button id="schoolCorrect">Ambil Light Points</button>');
+   $('#schoolCorrect').onclick=()=>schoolReward(q);return
+  }
+  failed++;hp=Math.max(0,hp-1);lp=Math.max(0,lp-10);ui();
+  if(hp===0){
+   modal('<h2>💛 Nyawamu Habis — Portal Checkpoint!</h2><p>Kamu kehabisan nyawa saat menjalani Chapter II.</p><p><strong>Kamu tidak perlu mengulang Quest 01–06 di desa fantasi.</strong> Kamu bisa langsung kembali ke portal SMANCIL dengan lima nyawa baru. Quest 07–15 akan dimulai kembali agar pilihan ceritamu tetap utuh.</p><button id="schoolRespawn">Jump to SMANCIL Portal</button>');
+   $('#schoolRespawn').onclick=schoolRestart;return
+  }
+  modal('<h2>♥ Belajar dari Kesalahan</h2><p>'+escapeHtml(q.hint)+'</p><p class="danger">−1 nyawa dan −10 LP (skor minimal 0). Sisa nyawa: '+hp+'</p><button id="schoolRetry">Coba lagi</button>');
+  $('#schoolRetry').onclick=make
+ })
+ };make()
+}
+function schoolInteract(){
+ if(schoolFinished){
+  modal('<h2>🌟 SMANCIL Adventure Complete</h2><p>Kamu sudah menyelesaikan 15 quest. Kamu bisa melihat endingmu lagi dan mendiskusikannya dengan teman sekelas.</p><button id="schoolReopen">Lihat ending</button>');
+  $('#schoolReopen').onclick=()=>{close();window.TLLEnding?.show({name,lp,endingType:schoolEnding})};return
+ }
+ const q=window.TLLSchoolStory?.forQuest(schoolStep);
+ const world=window.TLLSchoolWorld;
+ if(!q||!world)return;
+ if(world.nearby(player.x,player.y,q.n)){schoolChallenge(q);return}
+ const target=world.target(q.n),direction=target?(target.y<player.y?'utara':target.y>player.y?'selatan':'sekitar'):'lingkungan sekolah';
+ modal('<h2>🧭 Petunjuk Perjalanan</h2><p>Quest '+q.n+': <strong>'+escapeHtml(q.title)+'</strong></p><p>Cari <strong>'+escapeHtml(q.place)+'</strong> di '+escapeHtml(direction)+' dari posisimu. Ikuti lingkaran bercahaya pada peta. Bangunan lain tetap bisa kamu kelilingi sebagai bagian dari SMANCIL.</p><button id="schoolHintClose">Ayo cari lokasinya!</button>');
+ $('#schoolHintClose').onclick=close
+}
+
 function questPortal(){
  if(!expansionComplete()){
   const count=questHouseOrder.filter(id=>expansionDone[id]).length;
   modal('<h2>🔒 Portal Tersegel</h2><p>Cahaya portal belum pulih. Kumpulkan tiga fragmen dari House of Self, House of Future, dan House of Courage.</p><p><b>'+count+'/3 fragmen</b> terkumpul.</p><p>'+escapeHtml(expansionStatus())+'</p><button id="portalClose">Kembali menjelajah</button>');
   $('#portalClose').onclick=close;return
  }
- modal('<h2>✨ THE PORTAL AWAKENS ✨</h2><p>Tiga fragmen cahaya bersatu. Portal kini menyala!</p><p><em>Guardian: "Cahaya yang kamu cari berasal dari tempat yang jauh lebih dekat daripada yang kamu bayangkan..."</em></p><p><b>Chapter II: The Familiar World</b> — akan membawa petualang ke SMANCIL setelah peta sekolah dibangun.</p><p class="muted">Quest 01–06 selesai. Kamu boleh kembali menjelajahi dunia fantasi; tidak ada akhir permainan yang dipaksakan di sini.</p><button id="portalClose">Kembali ke Path of Light</button>');
+ modal('<h2>✨ THE PORTAL AWAKENS ✨</h2><p>Tiga fragmen cahaya bersatu. Portal kini menyala!</p><p><em>Guardian: "Cahaya yang kamu cari berasal dari tempat yang jauh lebih dekat daripada yang kamu bayangkan..."</em></p><p><b>Chapter II — The Familiar World</b></p><p>Masuki portal untuk menemukan dunia yang selama ini menunggumu.</p><button id="portalEnter">Masuk ke portal</button><button id="portalClose" class="choice">Tetap di Path of Light</button>');
+ $('#portalEnter').onclick=()=>schoolEnter(false);
  $('#portalClose').onclick=close
 }
 
-function interact(){if(open)return;if(scene.startsWith('house-')){
+function interact(){if(open)return;if(scene==='school'){schoolInteract();return}if(scene.startsWith('house-')){
  const id=window.TLLHouseInteriors?.idFromScene(scene);
  if(window.TLLHouseInteriors?.nearExit(player.x,player.y)){exitHouse();return}
  if(id&&houseClues[id]&&window.TLLHouseInteriors?.nearMentor(player.x,player.y)){houseMentorTalk(id);return}
@@ -279,10 +359,13 @@ function restoreGame(){
  if(typeof data.guidanceNeeded==='string'&&['self','future','courage'].includes(data.guidanceNeeded))guidanceNeeded=data.guidanceNeeded;
  if(data.expansionDone&&typeof data.expansionDone==='object'){for(const id of questHouseOrder)expansionDone[id]=!!data.expansionDone[id]}
  portalAwakened=expansionComplete();
+ schoolUnlocked=!!data.schoolUnlocked&&portalAwakened;
+ if(schoolUnlocked){schoolStep=Math.max(7,Math.min(16,Number(data.schoolStep)||7));schoolFinished=!!data.schoolFinished;schoolEnding=['empathy','reflection','action'].includes(data.schoolEnding)?data.schoolEnding:null;schoolRewardTotal=Math.max(0,Number(data.schoolRewardTotal)||0);schoolCheckpointLP=Number.isFinite(data.schoolCheckpointLP)?Math.max(0,Number(data.schoolCheckpointLP)):Math.max(0,lp-schoolRewardTotal);schoolAttempts=Math.max(0,Number(data.schoolAttempts)||0);if(data.schoolDecisions&&typeof data.schoolDecisions==='object'){for(const k of [8,11,14])if(['empathy','reflection','action'].includes(data.schoolDecisions[k]))schoolDecisions[k]=data.schoolDecisions[k]}}
  answers=Array.isArray(data.answers)?data.answers:[];failed=Number(data.failed)||0;
- scene=data.scene==='interior'?'interior':data.scene==='path'?'path':window.TLLHouseInteriors?.idFromScene(data.scene)?data.scene:'village';
+ scene=schoolUnlocked&&data.scene==='school'?'school':data.scene==='interior'?'interior':data.scene==='path'?'path':window.TLLHouseInteriors?.idFromScene(data.scene)?data.scene:'village';
  if(data.houseReturn&&Number.isFinite(data.houseReturn.x)&&Number.isFinite(data.houseReturn.y))houseReturn={x:Math.max(30,Math.min(738,data.houseReturn.x)),y:Math.max(40,Math.min(490,data.houseReturn.y))};
  if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y))player={x:data.player.x,y:data.player.y};
+ if(scene==='school'&&!schoolFinished&&hp===0){schoolAttempts++;schoolStep=7;schoolDecisions={};schoolEnding=null;lp=schoolCheckpointLP??lp;schoolRewardTotal=0;hp=5;player={...(window.TLLSchoolWorld?.spawn||{x:404,y:470})}};
  $('#nickname').value=name;
  $('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();
  requestAnimationFrame(frame);

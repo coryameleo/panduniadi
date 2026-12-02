@@ -22,7 +22,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 528"
             },
             "scene": {
-              ".validate": "newData.isString() && (newData.val() === 'village' || newData.val() === 'interior' || newData.val() === 'path' || newData.val() === 'house-self' || newData.val() === 'house-future' || newData.val() === 'house-courage' || newData.val() === 'house-mystery')"
+              ".validate": "newData.isString() && (newData.val() === 'village' || newData.val() === 'interior' || newData.val() === 'path' || newData.val() === 'house-self' || newData.val() === 'house-future' || newData.val() === 'house-courage' || newData.val() === 'house-mystery' || newData.val() === 'school')"
             },
             "updatedAt": {
               ".validate": "newData.isNumber()"
