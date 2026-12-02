@@ -14,7 +14,7 @@ const northernArrival={x:384,y:83},southernArrival={x:384,y:464};
 const houseEntry={x:384,y:446};
 let houseReturn={x:384,y:464};
 let name='',player={x:375,y:410},hp=5,lp=0,stage=0,complete=false,answers=[],failed=0,challenge=false,open=false,keys=new Set(),last=0,muted=true;
-let schoolUnlocked=false,schoolStep=7,schoolDecisions={},schoolRewardTotal=0,schoolFinished=false,schoolEnding=null,schoolAttempts=0;
+let schoolUnlocked=false,schoolStep=7,schoolDecisions={},schoolRewardTotal=0,schoolCheckpointLP=null,schoolFinished=false,schoolEnding=null,schoolAttempts=0;
 const npcs=[{x:366,y:140,label:'Guardian',color:'#f2dfb5'}];
 const mayor={x:385,y:325,label:'Pak Lurah',color:'#c9a16b'};
 const bondNpcs=[{x:256,y:390,label:'Mira',color:'#bb7895'},{x:494,y:390,label:'Bima',color:'#7692ad'}];
@@ -45,7 +45,7 @@ function crossNorth(){keys.clear();scene='path';player={...southernArrival};ui()
 function crossSouth(){keys.clear();scene='village';player={...northernArrival};ui()}
 function enterHouse(h){keys.clear();houseReturn={x:h.doorX,y:h.doorY+27};scene='house-'+h.id;player={...houseEntry};ui()}
 function exitHouse(){keys.clear();scene='path';player={...houseReturn};ui()}
-function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries,schoolUnlocked,schoolStep,schoolDecisions,schoolRewardTotal,schoolFinished,schoolEnding,schoolAttempts};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
+function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries,schoolUnlocked,schoolStep,schoolDecisions,schoolRewardTotal,schoolCheckpointLP,schoolFinished,schoolEnding,schoolAttempts};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
 function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene==='school'?' · SMAN 1 Cilegon':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='school'?(schoolFinished?'✓ Semua 15 quest selesai':'Quest '+schoolStep+': '+(window.TLLSchoolStory?.forQuest(schoolStep)?.title||'Jelajahi SMANCIL')):scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?expansionStatus():complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
@@ -233,6 +233,7 @@ function questHouse(h){
 }
 function schoolEnter(fromCheckpoint=false){
  if(!schoolUnlocked&&!expansionComplete()){questPortal();return}
+ if(!schoolUnlocked||schoolCheckpointLP===null)schoolCheckpointLP=lp;
  schoolUnlocked=true;scene='school';keys.clear();
  player={...(window.TLLSchoolWorld?.spawn||{x:404,y:470})};
  ui();
@@ -244,7 +245,7 @@ function schoolEnter(fromCheckpoint=false){
 }
 function schoolRestart(){
  schoolAttempts++;schoolStep=7;schoolDecisions={};schoolFinished=false;schoolEnding=null;
- lp=Math.max(0,lp-schoolRewardTotal);schoolRewardTotal=0;
+ lp=Math.max(0,schoolCheckpointLP??lp);schoolRewardTotal=0;
  hp=5;schoolEnter(true)
 }
 function schoolReward(q){
@@ -359,11 +360,12 @@ function restoreGame(){
  if(data.expansionDone&&typeof data.expansionDone==='object'){for(const id of questHouseOrder)expansionDone[id]=!!data.expansionDone[id]}
  portalAwakened=expansionComplete();
  schoolUnlocked=!!data.schoolUnlocked&&portalAwakened;
- if(schoolUnlocked){schoolStep=Math.max(7,Math.min(16,Number(data.schoolStep)||7));schoolFinished=!!data.schoolFinished;schoolEnding=['empathy','reflection','action'].includes(data.schoolEnding)?data.schoolEnding:null;schoolRewardTotal=Math.max(0,Number(data.schoolRewardTotal)||0);schoolAttempts=Math.max(0,Number(data.schoolAttempts)||0);if(data.schoolDecisions&&typeof data.schoolDecisions==='object'){for(const k of [8,11,14])if(['empathy','reflection','action'].includes(data.schoolDecisions[k]))schoolDecisions[k]=data.schoolDecisions[k]}}
+ if(schoolUnlocked){schoolStep=Math.max(7,Math.min(16,Number(data.schoolStep)||7));schoolFinished=!!data.schoolFinished;schoolEnding=['empathy','reflection','action'].includes(data.schoolEnding)?data.schoolEnding:null;schoolRewardTotal=Math.max(0,Number(data.schoolRewardTotal)||0);schoolCheckpointLP=Number.isFinite(data.schoolCheckpointLP)?Math.max(0,Number(data.schoolCheckpointLP)):Math.max(0,lp-schoolRewardTotal);schoolAttempts=Math.max(0,Number(data.schoolAttempts)||0);if(data.schoolDecisions&&typeof data.schoolDecisions==='object'){for(const k of [8,11,14])if(['empathy','reflection','action'].includes(data.schoolDecisions[k]))schoolDecisions[k]=data.schoolDecisions[k]}}
  answers=Array.isArray(data.answers)?data.answers:[];failed=Number(data.failed)||0;
  scene=schoolUnlocked&&data.scene==='school'?'school':data.scene==='interior'?'interior':data.scene==='path'?'path':window.TLLHouseInteriors?.idFromScene(data.scene)?data.scene:'village';
  if(data.houseReturn&&Number.isFinite(data.houseReturn.x)&&Number.isFinite(data.houseReturn.y))houseReturn={x:Math.max(30,Math.min(738,data.houseReturn.x)),y:Math.max(40,Math.min(490,data.houseReturn.y))};
  if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y))player={x:data.player.x,y:data.player.y};
+ if(scene==='school'&&!schoolFinished&&hp===0){schoolAttempts++;schoolStep=7;schoolDecisions={};schoolEnding=null;lp=schoolCheckpointLP??lp;schoolRewardTotal=0;hp=5;player={...(window.TLLSchoolWorld?.spawn||{x:404,y:470})}};
  $('#nickname').value=name;
  $('#start').classList.add('hidden');$('#game').classList.remove('hidden');ui();
  requestAnimationFrame(frame);
