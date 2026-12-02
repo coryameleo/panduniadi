@@ -6,7 +6,7 @@
 const $=id=>document.getElementById(id);
 const status=$('roomStatus'),counter=$('roomCount'),roomInput=$('roomCode'),joinButton=$('joinRoom'),
   makeButton=$('newRoom'),copyButton=$('copyRoom');
-const API={ready:false,peers:[],room:null,uid:null,participants:[],submitResult:null};
+const API={ready:false,peers:[],room:null,uid:null,participants:[],submitResult:null,standingSynced:false,syncError:null};
 window.TLLMultiplayer=API;
 const say=(message,error=false)=>{status.textContent=message;status.classList.toggle('danger',error)};
 const valid=code=>/^[A-Z0-9-]{6,24}$/.test(code);
@@ -22,22 +22,52 @@ copyButton.onclick=async()=>{
  catch(e){say('Salin link room ini: '+url.toString())}
 };
 let database=null,auth=null,playersRef=null,myPresence=null,myStanding=null,connectionRef=null;
-let joining=false,joined=false,connected=false,joinCode='',lastPosition='',lastStanding='',lastStandAt=0,lastPosAt=0,finishing=false;
+let joining=false,joined=false,connected=false,joinCode='',lastPosition='',lastPosAt=0;
+let lastConfirmedStanding='',standingWritePromise=null,lastStandingFailureAt=0;
 function getState(){return window.TLLGame&&window.TLLGame.started()?window.TLLGame.getState():null}
 function emitStandings(list){API.participants=list;window.dispatchEvent(new CustomEvent('tll:leaderboard',{detail:list}))}
 function cleanStatus(p){return p&&p.finished?'Selesai':'Bermain'}
-function syncStanding(force=false){
- if(!joined||!connected||!myStanding)return;
- const state=getState();if(!state)return;
- const record={name:state.name.slice(0,18),score:Math.min(10000,Math.max(0,Math.floor(state.lp||0))),
-  progress:Math.max(0,Math.min(15,Math.floor(state.progress||0))),finished:!!state.finished};
+function standingRecord(){
+ const state=getState();if(!state)return null;
+ return {name:state.name.slice(0,18),score:Math.min(10000,Math.max(0,Math.floor(state.lp||0))),
+  progress:Math.max(0,Math.min(15,Math.floor(state.progress||0))),finished:!!state.finished}
+}
+function notifyStandingSync(){
+ window.dispatchEvent(new CustomEvent('tll:standing-sync',{detail:{synced:API.standingSynced,error:API.syncError}}))
+}
+// Only one standings write may be in flight. Always re-read the current game state
+// after an older write settles, so a late Quest 03 snapshot cannot replace Quest 15.
+async function syncStanding(force=false){
+ if(!joined||!connected||!myStanding){API.standingSynced=false;notifyStandingSync();return false}
+ const record=standingRecord();if(!record)return false;
  const signature=JSON.stringify(record);
- if(!force&&signature===lastStanding)return;
- if(!force&&Date.now()-lastStandAt<1100)return;
- lastStandAt=Date.now();lastStanding=signature;
+ if(standingWritePromise){
+  if(!force)return false;
+  await standingWritePromise;
+  return syncStanding(true)
+ }
+ if(signature===lastConfirmedStanding){
+  API.standingSynced=true;return true
+ }
+ if(!force&&Date.now()-lastStandingFailureAt<5000)return false;
+ API.standingSynced=false;
  const payload={...record,updatedAt:firebase.database.ServerValue.TIMESTAMP};
  if(record.finished)payload.finishedAt=firebase.database.ServerValue.TIMESTAMP;
- myStanding.update(payload).catch(e=>{lastStanding='';say('Gagal sinkronisasi skor: '+e.message,true)})
+ standingWritePromise=myStanding.update(payload).then(()=>{
+  lastConfirmedStanding=signature;lastStandingFailureAt=0;
+  // A newer game score might have arrived while this upload was in flight.
+  API.standingSynced=JSON.stringify(standingRecord())===signature;
+  API.syncError=null;
+  notifyStandingSync();
+  return API.standingSynced
+ }).catch(e=>{
+  lastStandingFailureAt=Date.now();
+  API.standingSynced=false;API.syncError=e.message||String(e);
+  say('Skor belum tersinkron: '+API.syncError+' · Periksa Firebase Rules.',true);
+  notifyStandingSync();
+  return false
+ }).finally(()=>{standingWritePromise=null});
+ return standingWritePromise
 }
 function syncPosition(force=false){
  if(!joined||!connected||!myPresence)return;
@@ -53,7 +83,7 @@ async function publishPresence(){
  const state=getState();if(!state||!myPresence)return;
  await myPresence.onDisconnect().remove();
  await myPresence.set({name:state.name.slice(0,18),avatar:state.avatar,x:Math.round(state.x),y:Math.round(state.y),scene:state.scene,updatedAt:firebase.database.ServerValue.TIMESTAMP});
- lastPosition='';lastStanding='';syncStanding(true)
+ lastPosition='';lastConfirmedStanding='';API.standingSynced=false;syncStanding(true)
 }
 if(!(window.TLL_FIREBASE_CONFIG&&window.TLL_FIREBASE_CONFIG.apiKey&&window.TLL_FIREBASE_CONFIG.databaseURL)){
  say('Firebase belum dikonfigurasi. Mode single-player tetap tersedia.',true);joinButton.disabled=true
@@ -89,6 +119,7 @@ joinButton.onclick=async()=>{
   connectionRef=database.ref('.info/connected');
   connectionRef.on('value',snap=>{
    connected=snap.val()===true;
+   if(!connected){API.standingSynced=false;notifyStandingSync()}
    if(connected){publishPresence().then(()=>say('Terhubung ke '+joinCode+' ✓')).catch(e=>say('Gagal menyambungkan kembali: '+e.message,true))}
    else say('Koneksi terputus sementara. Mencoba menyambungkan lagi...',true)
   });
@@ -99,9 +130,8 @@ joinButton.onclick=async()=>{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncPosition(true);syncStanding(true)}});
   window.addEventListener('pageshow',()=>{syncPosition(true);syncStanding(true)});
   API.submitResult=async()=>{
-   if(finishing||!joined)return;
-   finishing=true;
-   try{syncStanding(true);await new Promise(resolve=>setTimeout(resolve,300))}finally{finishing=false}
+   if(!joined||!connected){API.standingSynced=false;notifyStandingSync();return false}
+   return await syncStanding(true)
   };
  }catch(e){
   say('Gagal masuk room: '+e.message,true);joining=false;joined=false;API.ready=false;API.room=null;joinButton.disabled=false
