@@ -67,7 +67,7 @@ window.TLLHouseInteriors=Object.freeze({
    ctx.fillText('???',384,298);
   }
   // Three neutral rune altars: identical size, no item name is disclosed.
-  const stations=[{x:268,y:285,symbol:'☾'},{x:384,y:324,symbol:'✦'},{x:518,y:285,symbol:'❧'}];
+  const stations=[{x:268,y:285,symbol:'☾'},{x:384,y:324,symbol:'✦'},{x:560,y:280,symbol:'❧'}];
   stations.forEach(p=>{
    ctx.fillStyle='#574936';ctx.fillRect(p.x-19,p.y-15,38,30);
    ctx.fillStyle='#c6ab78';ctx.fillRect(p.x-15,p.y-13,30,26);
@@ -83,7 +83,7 @@ window.TLLHouseInteriors=Object.freeze({
   ctx.restore()
  },
  nearNote(x,y){return Math.hypot(x-276,y-396)<66},
- stationAt(x,y){const stations=[{id:'moon',x:268,y:285},{id:'star',x:384,y:324},{id:'leaf',x:518,y:285}];return stations.find(p=>Math.hypot(x-p.x,y-p.y)<48)?.id||null},
+ stationAt(x,y){const stations=[{id:'moon',x:268,y:285},{id:'star',x:384,y:324},{id:'leaf',x:560,y:280}];return stations.find(p=>Math.hypot(x-p.x,y-p.y)<48)?.id||null},
  blocked(x,y){return x<75||x>690||y<108||y>467||
  (x>86&&x<220&&y>135&&y<230)||
  (x>539&&x<675&&y>135&&y<225)||
