@@ -74,7 +74,54 @@ function crossSouth(){keys.clear();scene='village';player={...northernArrival};u
 function enterHouse(h){keys.clear();houseReturn={x:h.doorX,y:h.doorY+27};scene='house-'+h.id;player={...houseEntry};ui()}
 function exitHouse(){keys.clear();scene='path';player={...houseReturn};ui()}
 function persist(){try{const data={name,chosen,hp,lp,stage,complete,answers,failed,questions,bondDone,bondWrong,bondTalked:[...bondTalked],guardianPassApproved,needsGuidance,scene,player,houseReturn,visitedStudy,expansionDone,portalAwakened,houseClues,guidanceNeeded,huntNotes,huntTries,schoolUnlocked,schoolStep,schoolDecisions,schoolRewardTotal,schoolCheckpointLP,schoolFinished,schoolEnding,schoolAttempts};localStorage.setItem('tll-session',JSON.stringify(data));if(name)sessionStorage.setItem('tll-live-session',JSON.stringify(data))}catch(e){console.warn('Penyimpanan sementara tidak tersedia.',e)}}
-function ui(){ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene==='school'?' · SMAN 1 Cilegon':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');$('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);$('#points').textContent='✦ '+lp+' LP';$('#questBox').textContent=scene==='school'?(schoolFinished?'✓ Semua 15 quest selesai':'Quest '+schoolStep+': '+(window.TLLSchoolStory?.forQuest(schoolStep)?.title||'Jelajahi SMANCIL')):scene==='path'||scene.startsWith('house-')?expansionStatus():bondDone?(guardianPassApproved?'✓ Guardian mengizinkan perjalanan ke utara':'Temui Guardian untuk membuka jalan utara'):complete?'Quest 03: The Broken Bond · Temui Mira & Bima':scene==='interior'?'Balai Desa · Temui Pak Lurah':stage===0?'Quest 01: Temui The Guardian':stage===1?'Quest 02: Masuk Balai Desa':'Quest 02: Jawab tantangan';persist()}
+function questObjective(){
+ if(scene==='school'){
+  if(schoolFinished)return {title:'✓ Quest 15 · Selesai!',hint:'Lihat hasil akhir dan Hall of Light.',target:null};
+  const q=window.TLLSchoolStory?.forQuest(schoolStep),point=window.TLLSchoolWorld?.target(schoolStep);
+  return {title:'Quest '+schoolStep+' · '+(q?.title||'SMANCIL'),hint:'Cari '+(q?.place||'lokasi quest')+' lalu ajak NPC berbicara.',target:point?{x:point.x,y:point.y,label:q?.speaker||'Tujuan'}:null}
+ }
+ if(scene==='interior'){
+  if(!complete)return {title:'Quest 02 · Village Permit',hint:'Temui Pak Lurah di bagian dalam Balai Desa.',target:{x:385,y:325,label:'Pak Lurah'}};
+  if(!visitedStudy)return {title:'Arsip Desa · Wajib',hint:'Cari Arsip Desa di sisi kiri Balai Desa.',target:{x:157,y:301,label:'Arsip Desa'}};
+  return {title:'Balai Desa · Lengkap',hint:'Kembali ke desa dan temui Guardian.',target:{x:385,y:462,label:'EXIT'}}
+ }
+ if(scene==='village'){
+  if(stage===0)return {title:'Quest 01 · The Guardian',hint:'Temui Guardian di utara desa, dekat pohon cahaya.',target:{x:366,y:140,label:'Guardian'}};
+  if(!complete)return {title:'Quest 02 · Village Permit',hint:'Masuk Balai Desa di sebelah barat, lalu temui Pak Lurah.',target:{x:142,y:239,label:'Balai Desa'}};
+  if(needsGuidance||guidanceNeeded)return {title:'Misi · Petunjuk Guardian',hint:'Bicaralah dengan Guardian di utara desa.',target:{x:366,y:140,label:'Guardian'}};
+  if(!bondDone)return {title:'Quest 03 · The Broken Bond',hint:'Cari Mira dan Bima di selatan desa.',target:{x:256,y:390,label:'Mira & Bima'}};
+  if(!visitedStudy)return {title:'Arsip Desa · Wajib',hint:'Kembali ke Balai Desa dan ambil Arsip Desa.',target:{x:142,y:239,label:'Balai Desa'}};
+  return {title:guardianPassApproved?'✓ Gerbang Desa Terbuka':'Temui Guardian',hint:guardianPassApproved?'Ikuti jalan utara, lewati Guardian ke Path of Light.':'Temui Guardian untuk mendapat izin berjalan ke utara.',target:{x:366,y:140,label:'Guardian'}}
+ }
+ if(scene==='path'){
+  if(guidanceNeeded)return {title:'Misi · Cari Petunjuk',hint:'Kembali ke desa melalui jalan selatan. Temui Guardian.',target:{x:384,y:492,label:'Village ↓'}};
+  const nextId=expansionDone.self?(expansionDone.future?(expansionDone.courage?null:'courage'):'future'):'self';
+  if(nextId){
+   const h=window.TLLPathWorld?.houses.find(o=>o.id===nextId);
+   return {title:questNames[nextId],hint:'Masuk '+(h?.label||'rumah quest')+' dan temukan petunjuk.',target:h?{x:h.doorX,y:h.doorY+22,label:h.label}:null}
+  }
+  return {title:'Portal · Semua Fragmen Lengkap',hint:'Pergi ke portal di utara untuk masuk SMANCIL.',target:{x:384,y:130,label:'Portal'}}
+ }
+ if(scene.startsWith('house-')){
+  const id=window.TLLHouseInteriors?.idFromScene(scene),h=houseMentors[id];
+  if(!id||!h)return {title:'Rumah Misterius',hint:'Jelajahi ruangan.',target:null};
+  if(expansionDone[id])return {title:'✓ '+(questNames[id]||'Arsip'),hint:'Keluar lewat pintu selatan untuk melanjutkan.',target:{x:384,y:454,label:'EXIT'}};
+  if(guidanceNeeded===id)return {title:'Petunjuk Guardian Diperlukan',hint:'Keluar rumah, kembali ke desa, lalu temui Guardian.',target:{x:384,y:454,label:'EXIT'}};
+  if(!huntNotes[id])return {title:questNames[id]||'Sealed Archive',hint:'Cari catatan kecil di dekat pintu masuk.',target:{x:276,y:396,label:'Catatan'}};
+  if(!houseClues[id])return {title:questNames[id]||'Sealed Archive',hint:'Pecahkan teka-teki di tiga altar simbol.',target:{x:384,y:319,label:'Tiga Altar'}};
+  return {title:questNames[id]||'Sealed Archive',hint:'Bicaralah dengan '+h.name+' di sisi kanan.',target:{x:486,y:326,label:h.name}}
+ }
+ return {title:'The Lost Light',hint:'Jelajahi dunia dan temukan petunjuk.',target:null}
+}
+function ui(){
+ $('#who').textContent=name+(scene==='interior'?' · Balai Desa':scene==='path'?' · Path of Light':scene==='school'?' · SMAN 1 Cilegon':scene.startsWith('house-')?' · '+(window.TLLPathWorld?.houses.find(h=>'house-'+h.id===scene)?.label||'Quest House'):' · Village of Light');
+ $('#hearts').textContent='♥ '.repeat(hp)+'♡ '.repeat(5-hp);
+ $('#points').textContent='✦ '+lp+' LP';
+ const objective=questObjective();
+ $('#questBox').textContent=objective.title;
+ $('#questHint').textContent=objective.hint;
+ persist()
+}
 function modal(html){open=true;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}
 function close(){open=false;$('#modal').classList.add('hidden')}
 $('#closeModal').onclick=close;
@@ -86,7 +133,27 @@ function sprite(x,y,col,label,highlight=false){ctx.fillStyle='#182d2366';ctx.beg
 const obstacles=[{x:64,y:96,w:156,h:113},{x:527,y:100,w:170,h:120},{x:565,y:343,w:120,h:106},{x:73,y:332,w:122,h:105},{x:264,y:226,w:250,h:90}];
 function blocked(x,y){if(scene==='school')return window.TLLSchoolWorld?window.TLLSchoolWorld.blocked(x,y):true;if(scene.startsWith('house-'))return window.TLLHouseInteriors?window.TLLHouseInteriors.blocked(x,y):true;if(scene==='path')return window.TLLPathWorld?window.TLLPathWorld.blocked(x,y):true;if(scene==='interior'){const furnishings=[{x:105,y:138,w:105,h:70},{x:535,y:138,w:115,h:90},{x:110,y:340,w:94,h:90},{x:570,y:320,w:88,h:92}];return x<72||x>696||y<102||y>476||furnishings.some(o=>x>o.x-10&&x<o.x+o.w+10&&y>o.y-10&&y<o.y+o.h+10)}return x<22||x>746||y<40||y>504||obstacles.some(o=>x>o.x-11&&x<o.x+o.w+11&&y>o.y-12&&y<o.y+o.h+12)}
 function drawInterior(){ctx.fillStyle='#574637';ctx.fillRect(0,0,768,528);ctx.fillStyle='#a47e53';ctx.fillRect(54,84,660,414);for(let y=91;y<489;y+=29){ctx.fillStyle=y%2?'#b98f62':'#b58b5f';ctx.fillRect(60,y,648,3)}ctx.fillStyle='#4e3e35';ctx.fillRect(53,83,661,20);ctx.fillRect(53,84,20,412);ctx.fillRect(697,84,17,412);ctx.fillStyle='#e1c68d';ctx.fillRect(355,475,60,23);ctx.fillStyle='#342d29';ctx.fillRect(367,469,38,28);ctx.fillStyle='#a16e49';ctx.fillRect(105,138,105,70);ctx.fillStyle='#dcc59c';ctx.fillRect(112,145,91,55);ctx.fillStyle='#69472f';ctx.fillRect(535,138,115,90);for(let x=545;x<640;x+=24){ctx.fillStyle='#cfab75';ctx.fillRect(x,149,8,65);ctx.fillStyle='#587764';ctx.fillRect(x+8,149,8,58)}ctx.fillStyle='#6e5137';ctx.fillRect(110,340,94,90);ctx.fillStyle='#b69b72';ctx.fillRect(570,320,88,92);ctx.fillStyle='#dbc9a1';ctx.fillRect(282,174,202,106);ctx.strokeStyle='#785537';ctx.lineWidth=7;ctx.strokeRect(282,174,202,106);ctx.fillStyle='#50402e';ctx.font='bold 17px sans-serif';ctx.textAlign='center';ctx.fillText('BALAI DESA',384,125);ctx.fillStyle='#fff0a9';ctx.font='13px sans-serif';ctx.fillText('📜 Arsip Desa',157,330);sprite(mayor.x,mayor.y,mayor.color,mayor.label,nearby(mayor.x,mayor.y,78));sprite(player.x,player.y,colors[chosen],name);ctx.fillStyle='#253e35';ctx.fillRect(10,10,146,27);ctx.fillStyle='#ffe7aa';ctx.textAlign='left';ctx.fillText('✦ Balai Desa',20,29);ctx.fillStyle='#fcdda2';ctx.fillText('EXIT ↓',377,512)}
-function draw(){if(scene==='school'){if(window.TLLSchoolWorld)window.TLLSchoolWorld.draw(ctx,schoolStep);else{ctx.fillStyle='#a8be8b';ctx.fillRect(0,0,768,528)}const active=window.TLLSchoolStory?.forQuest(schoolStep),spot=window.TLLSchoolWorld?.target(schoolStep);if(active&&spot){sprite(spot.x,spot.y,'#d7b37e',active.speaker,nearby(spot.x,spot.y,spot.r))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='interior'){drawInterior();drawPeers();return}if(scene.startsWith('house-')){const id=window.TLLHouseInteriors?.idFromScene(scene);if(window.TLLHouseInteriors&&id)window.TLLHouseInteriors.draw(ctx,id,!!houseClues[id],!!huntNotes[id]);else{ctx.fillStyle='#aa946f';ctx.fillRect(0,0,768,528)}if(id&&houseClues[id]){const m=houseMentors[id];sprite(486,326,m.color,m.name,nearby(486,326,62))}sprite(player.x,player.y,colors[chosen],name);drawPeers();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
+function drawObjectiveHighlight(){
+ const target=questObjective().target;
+ if(!target)return;
+ const x=target.x,y=target.y;
+ const pulse=1+.09*Math.sin(Date.now()/330);
+ ctx.save();
+ ctx.strokeStyle='#ffe29a';ctx.fillStyle='#fff5c5';ctx.lineWidth=3;
+ ctx.globalAlpha=.85;
+ ctx.beginPath();ctx.arc(x,y,26*pulse,0,Math.PI*2);ctx.stroke();
+ ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(x,y,33*pulse,0,Math.PI*2);ctx.stroke();
+ ctx.globalAlpha=1;
+ // Label is positioned above a target only when it does not intersect the top canvas boundary.
+ const text=target.label||'Tujuan',width=Math.min(172,Math.max(72,text.length*7+16));
+ const px=Math.max(8,Math.min(768-width-8,x-width/2));
+ const py=y>80?y-68:y+37;
+ ctx.fillStyle='#213c30';ctx.fillRect(px,py,width,20);
+ ctx.fillStyle='#ffe9a6';ctx.font='bold 12px sans-serif';ctx.textAlign='center';
+ ctx.fillText(text,px+width/2,py+14);
+ ctx.restore()
+}
+function draw(){if(scene==='school'){if(window.TLLSchoolWorld)window.TLLSchoolWorld.draw(ctx,schoolStep);else{ctx.fillStyle='#a8be8b';ctx.fillRect(0,0,768,528)}const active=window.TLLSchoolStory?.forQuest(schoolStep),spot=window.TLLSchoolWorld?.target(schoolStep);if(active&&spot){sprite(spot.x,spot.y,'#d7b37e',active.speaker,nearby(spot.x,spot.y,spot.r))}sprite(player.x,player.y,colors[chosen],name);drawPeers();drawObjectiveHighlight();return}if(scene==='interior'){drawInterior();drawPeers();drawObjectiveHighlight();return}if(scene.startsWith('house-')){const id=window.TLLHouseInteriors?.idFromScene(scene);if(window.TLLHouseInteriors&&id)window.TLLHouseInteriors.draw(ctx,id,!!houseClues[id],!!huntNotes[id]);else{ctx.fillStyle='#aa946f';ctx.fillRect(0,0,768,528)}if(id&&houseClues[id]){const m=houseMentors[id];sprite(486,326,m.color,m.name,nearby(486,326,62))}sprite(player.x,player.y,colors[chosen],name);drawPeers();drawObjectiveHighlight();return}if(scene==='path'){if(window.TLLPathWorld)window.TLLPathWorld.draw(ctx,expansionComplete());else{ctx.fillStyle='#81b37b';ctx.fillRect(0,0,768,528)}sprite(player.x,player.y,colors[chosen],name);drawPeers();ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,161,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Path of Light',20,28);drawObjectiveHighlight();return}if(window.TLLVisual){window.TLLVisual.drawVillage(ctx)}else{ctx.fillStyle='#91ac72';ctx.fillRect(0,0,768,528);
 ctx.fillStyle='#809f64';for(let x=9;x<768;x+=34)for(let y=8;y<528;y+=29){ctx.fillRect(x+(y%3)*3,y,3,5);ctx.fillRect(x+7,y+4,2,4)}
 ctx.fillStyle='#d8c49a';ctx.fillRect(347,42,58,486);ctx.fillRect(35,298,700,52);
 drawHouse(65,116,154,92,'#a56b53');drawHouse(528,120,170,100,'#80679a');drawHouse(566,365,118,84,'#b48c5c');drawHouse(74,350,119,86,'#a7775d');
@@ -96,7 +163,7 @@ ctx.fillStyle='#f4cf77';for(const [x,y] of [[365,235],[390,228],[405,251],[380,2
 }
 npcs.forEach(n=>sprite(n.x,n.y,n.color,n.label,Math.hypot(player.x-n.x,player.y-n.y)<68));bondNpcs.forEach(n=>sprite(n.x,n.y,n.color,n.label,nearby(n.x,n.y,70)));ctx.fillStyle='#ffefa7';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillText('ENTER',142,226);
 sprite(player.x,player.y,colors[chosen],name);drawPeers();
-ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28)}
+ctx.fillStyle='#243d2fda';ctx.fillRect(9,9,177,27);ctx.fillStyle='#ffe7aa';ctx.font='bold 14px sans-serif';ctx.textAlign='left';ctx.fillText('✦ Village of Light',20,28);drawObjectiveHighlight()}
 function drawPeers(){const peers=window.TLLMultiplayer?.peers||[];peers.filter(p=>p.scene===scene).forEach(p=>sprite(p.x,p.y,colors[p.avatar]||colors[0],p.name));}
 window.TLLGame={started:()=>!!name,getState:()=>({name,avatar:chosen,x:player.x,y:player.y,scene,finished:schoolFinished,lp,progress:progressNumber()})};
 let lastPersist=0;
