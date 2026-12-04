@@ -144,6 +144,13 @@ function drawObjectiveHighlight(){
  ctx.beginPath();ctx.arc(x,y,26*pulse,0,Math.PI*2);ctx.stroke();
  ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(x,y,33*pulse,0,Math.PI*2);ctx.stroke();
  ctx.globalAlpha=1;
+ // Character sprites already render their own names. Keep the quest pulse,
+ // but do not stack a second copy of the NPC's label on top.
+ const npcAlreadyLabeled=
+  (scene==='village'&&[...npcs,...bondNpcs].some(n=>n.label===target.label&&n.x===x&&n.y===y))||
+  (scene==='school'&&window.TLLSchoolStory?.forQuest(schoolStep)?.speaker===target.label)||
+  (scene.startsWith('house-')&&houseClues[window.TLLHouseInteriors?.idFromScene(scene)]&&target.label===houseMentors[window.TLLHouseInteriors?.idFromScene(scene)]?.name);
+ if(npcAlreadyLabeled){ctx.restore();return}
  // Label is positioned above a target only when it does not intersect the top canvas boundary.
  const text=target.label||'Tujuan',width=Math.min(172,Math.max(72,text.length*7+16));
  const px=Math.max(8,Math.min(768-width-8,x-width/2));
